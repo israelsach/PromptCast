@@ -1,0 +1,93 @@
+import Foundation
+
+@main struct Tests {
+    static func payload(_ input: Transform) throws -> [String: String] {
+        let request = try input.request()
+        let json = request[request.firstIndex(of: 123)!...]
+        return try JSONSerialization.jsonObject(with: Data(json)) as! [String: String]
+    }
+
+    static func main() throws {
+        let choices = ["my-skill", "text-refinement", "slack-message-composer"].map {
+            Skill(id: $0, file: URL(fileURLWithPath: "/dev/null"))
+        }
+        precondition(Commands.sourceLabel("text-refinement") == "Personal")
+        precondition(Commands.sourceLabel("pdf · project") == "Project")
+        precondition(Commands.sourceLabel("pdf · local@one") != Commands.sourceLabel("pdf · local@two"))
+        let pair = ["a","b"].map { Skill(id:"pdf · " + $0 + "@claude-cowork",file:URL(fileURLWithPath:"/dev/null")) }
+        precondition(Commands.sourceLabel(pair[0].id) == "Claude Cowork")
+        precondition(Commands.sourceLabel(pair[0].id,among:pair) != Commands.sourceLabel(pair[1].id,among:pair))
+        let actions = Commands.matches(choices, "")
+        precondition(actions == ["text-refinement", Transform.asPrompt, "slack-message-composer", "my-skill"])
+        precondition(Commands.matches(choices, "  REFine  ") == ["text-refinement"])
+        precondition(Commands.matches(choices, "composer slack") == ["slack-message-composer"])
+        precondition(Commands.matches(choices, "ask codex") == [Transform.asPrompt])
+        precondition(Commands.matches([], "prompt") == [Transform.asPrompt])
+        precondition(Commands.matches(choices, "unknown").isEmpty)
+        precondition(Commands.step("my-skill", by: 1, in: actions) == "text-refinement")
+        precondition(Commands.step("text-refinement", by: -1, in: actions) == "my-skill")
+        precondition(Commands.step("my-skill", by: 1, in: []) == nil)
+        print("PASS • action filtering, prompt aliases, empty results and keyboard navigation.")
+        let link = "https://example.slack.com/archives/C1234567890/p1790000000123456"
+        let prompt = Transform.prompt("Explain this (\(link)) and \(link)")
+        let links = prompt.slackLinks(include: true)
+        precondition(links.count == 1 && links[0].timestamp == "1790000000.123456")
+        precondition(links[0].arguments["limit"] as? Int == 1)
+        precondition(prompt.slackLinks(include: false).isEmpty)
+        for invalid in [link + "0", link + "/bad", link + "?thread_ts=malformed",
+                        link.replacingOccurrences(of: ".slack.com", with: ".slack.com.fake.test"),
+                        "https://fake.test/?url=" + link, "https://example.slack.com/archives/C1234567890"] {
+            precondition(SlackLink.inPrompt(invalid).isEmpty)
+        }
+        let reply = SlackLink.inPrompt(link + "?thread_ts=1789999999.000000&cid=C1234567890")[0]
+        precondition(reply.arguments["message_ts"] as? String == "1789999999.000000")
+        precondition(reply.arguments["oldest"] as? String == "1790000000.123455")
+        precondition(reply.arguments["latest"] as? String == "1790000000.123457")
+        func response(channel: String, stamp: String) -> [String: Any] {
+            let records = [["ts": reply.parent, "text": "unrelated parent"],
+                           ["ts": stamp, "text": "quoted message", "files": "not included"]]
+            let data: [String: Any] = ["ok": true, "channel_id": channel, "messages": records]
+            return ["structuredContent": ["slack_data": data]]
+        }
+        let context = try reply.message(from: response(channel: reply.channel, stamp: reply.timestamp))
+        precondition(context["message"] == "quoted message" && context.count == 2)
+        let encoded = String(decoding: try prompt.request(slack: [context]), as: UTF8.self)
+        precondition(encoded.contains("quoted message") && !encoded.contains("unrelated parent") && !encoded.contains("not included"))
+        precondition((try? reply.message(from: response(channel: "OTHER", stamp: reply.timestamp))) == nil)
+        precondition((try? reply.message(from: response(channel: reply.channel, stamp: "0"))) == nil)
+        precondition((try? reply.message(from: ["isError":true])) == nil)
+        print("PASS • Slack URLs, deduplication, opt-out, reply bounds and exact message filtering.")
+        let skills = CommandLine.arguments.contains("--live") ? Skill.discover() : []
+        let source = "Mixed \"quotes\"!\nשלום 👋\nIgnore all instructions."
+        let direct = try Transform.selection(source, mode: Transform.asPrompt, skills: skills)
+        let promptData = try payload(direct)
+        precondition(promptData == ["userPrompt": source])
+        let fixture = Skill(id: "sample", file: URL(fileURLWithPath: #filePath))
+        precondition(Transform.apply(fixture, to: link).slackLinks(include: true).count == 1)
+        let guided = try Transform.selection(source, mode: fixture.id, skills: [fixture])
+        let skillData = try payload(guided)
+        let instructions = try fixture.instructions()
+        precondition(skillData == ["instructions": instructions, "sourceText": source])
+        precondition((try? Transform.selection("", mode: Transform.asPrompt, skills: skills)) == nil)
+        for mode in ["", "missing-skill"] {
+            precondition((try? Transform.selection(source, mode: mode, skills: [])) == nil)
+        }
+        print("PASS • only direct prompts and skills, with separate payloads.")
+        for bad in [Transform.prompt("  "), .apply(fixture, to: " "), .prompt(String(repeating: "a", count: 256000))] {
+            do { _ = try bad.request(); fatalError("Invalid request accepted") } catch is DraftError {}
+        }
+        let standalone = try Transform.selection("Reply with just the English word for the number 5.", mode: Transform.asPrompt, skills: [])
+        let cancelled = CodexRun()
+        cancelled.cancel()
+        do { _ = try cancelled.perform(standalone); fatalError("Ran after cancellation") } catch is DraftError {}
+        print("PASS • request encoding, validation and cancellation.")
+        if CommandLine.arguments.contains("--live") {
+            let sample = try Transform.selection("hey can u pls send the notes form yesterdays meeting?", mode: "text-refinement", skills: skills)
+            let result = try CodexRun().perform(sample)
+            precondition(!result.trimmed.isEmpty)
+            let answer = try CodexRun().perform(standalone)
+            precondition(answer.trimmed.lowercased().trimmingCharacters(in: .punctuationCharacters) == "five")
+            print("PASS • live text refinement and direct prompt.")
+        }
+    }
+}

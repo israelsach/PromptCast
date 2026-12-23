@@ -1,0 +1,333 @@
+import AppKit
+import SwiftUI
+
+// The editor temporarily drops its native title bar while showing the transparent pet.
+private final class EditorWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+}
+
+final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    private let editor = Editor()
+    private var status: NSStatusItem!
+    private var window: NSWindow!
+    private var shortcut: Shortcut?
+    private var settingsPanel: NSPanel?
+    private var origin: NSRunningApplication?
+    private var inserting = false
+    private var capturing = false
+    private var quick: QuickAction?
+    private var savedEditor: (view: NSView, frame: NSRect, style: NSWindow.StyleMask)?
+    private var editorAnchor: Placement?
+
+    @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
+        configureMenus()
+        NSApp.servicesProvider = self
+        shortcut = Shortcut { [weak self] in self?.useSelection() }
+        refreshShortcut()
+        editor.changeShortcut = { [weak self] in self?.changeShortcut() }
+        editor.requestAccess = { [weak self] in self?.enableAccess() }
+        editor.dismiss = { [weak self] in self?.closeEditor() }
+        editor.replace = { [weak self] target, text in self?.replace(target, with: text) }
+        window = EditorWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 475),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                          backing: .buffered, defer: false)
+        window.stylePromptCastWindow()
+        window.title = "PromptCast"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        window.isMovableByWindowBackground = true
+        window.level = .floating
+        // The transparent title bar overlays our header. Reserve the native controls' space.
+        let controls: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+        let controlsEnd = controls.compactMap { window.standardWindowButton($0) }
+            .map { $0.convert($0.bounds, to: nil).maxX }.max() ?? 0
+        let view = NSHostingView(rootView: EditorView(editor: editor, headerInset: max(80, controlsEnd + 12)))
+        view.sizingOptions = [.minSize]
+        window.contentView = view
+        editor.showProgress = { [weak self] busy in self?.showProgress(busy) }
+        window.setContentSize(NSSize(width: 560, height: 395))
+        window.center()
+        if !CommandLine.arguments.contains("--background") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                guard let self, self.quick == nil, !self.window.isVisible else { return }
+                self.present(selection: nil)
+            }
+        }
+    }
+
+    // Reuse the editor window so minimizing, screenshot exclusion and Stop all
+    // keep the same lifetime. Restore the user's exact frame after the request.
+    private func showProgress(_ busy: Bool) {
+        if busy, let view = window.contentView, let activity = editor.activity, savedEditor == nil {
+            let frame = window.frame
+            savedEditor = (view, frame, window.styleMask)
+            let area = window.screen?.visibleFrame ?? frame
+            let mouse = NSEvent.mouseLocation
+            let clicked = NSApp.currentEvent?.type == .leftMouseUp && frame.contains(mouse)
+            let trigger = clicked ? mouse : NSPoint(x:frame.maxX - 66,y:frame.minY + 24)
+            let placement = (editor.target == nil ? nil : editorAnchor)
+                ?? Placement(anchor:CGRect(origin:trigger,size:.zero), visible:area)
+            let progress = NSHostingView(rootView: WorkingPet(activity:activity) { [weak self] in self?.editor.cancel() })
+            progress.sizingOptions = []
+            window.contentView = progress
+            window.contentMinSize = .zero
+            window.styleMask = .borderless
+            window.title = "PromptCast"
+            window.hasShadow = false
+            window.setFrame(NSRect(origin:placement.petOrigin(),size:WorkingPet.size),display:true)
+        } else if !busy, let saved = savedEditor {
+            savedEditor = nil
+            window.styleMask = saved.style
+            window.title = "PromptCast"
+            window.stylePromptCastWindow()
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.contentView = saved.view
+            window.setFrame(saved.frame,display:true)
+        }
+    }
+
+    @MainActor private func configureMenus() {
+        let menu = NSMenu()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Close", action: #selector(closeEditor), keyEquivalent: "w").target = self
+        appMenu.addItem(withTitle: "Quit PromptCast", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = appMenu
+        let edit = NSMenu(title: "Edit")
+        for (title, action, key) in [("Undo","undo:","z"), ("Redo","redo:","Z"), ("Cut","cut:","x"),
+                                      ("Copy","copy:","c"), ("Paste","paste:","v"), ("Select All","selectAll:","a")] {
+            edit.addItem(withTitle: title, action: Selector(action), keyEquivalent: key)
+        }
+        menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = windowMenu
+        NSApp.mainMenu = menu
+        status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        status.button?.image = PromptCastMark.menuIcon()
+            ?? NSImage(systemSymbolName: "pencil", accessibilityDescription: "PromptCast")
+        status.button?.toolTip = "PromptCast"
+        let actions = NSMenu()
+        actions.addItem(withTitle: "Use Selected Text", action: #selector(useSelection), keyEquivalent: "").target = self
+        actions.addItem(withTitle: "Open PromptCast", action: #selector(openEditor), keyEquivalent: "").target = self
+        actions.addItem(withTitle: "AI Service & Apps…", action: #selector(showServiceSettings), keyEquivalent: "").target = self
+        actions.addItem(withTitle: "Enable Selection Access…", action: #selector(enableAccess), keyEquivalent: "").target = self
+        actions.addItem(withTitle: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "").target = self
+        actions.addItem(.separator())
+        actions.addItem(withTitle: "Quit PromptCast", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        status.menu = actions
+    }
+
+    @objc private func showServiceSettings() {
+        guard !editor.busy, quick == nil, !inserting else { NSSound.beep(); return }
+        if settingsPanel == nil {
+            let panel = NSPanel(contentRect:NSRect(x:0,y:0,width:370,height:440),
+                                styleMask:[.titled,.closable,.fullSizeContentView],backing:.buffered,defer:false)
+            panel.title = "AI Service & Apps"
+            panel.titleVisibility = .hidden
+            panel.titlebarAppearsTransparent = true
+            panel.isFloatingPanel = true
+            panel.isReleasedWhenClosed = false
+            panel.hidesOnDeactivate = false
+            panel.appearance = NSAppearance(named:.darkAqua)
+            panel.isMovableByWindowBackground = true
+            let view = NSHostingView(rootView:ServicePanel { [weak panel] in panel?.close() }.padding(.top,18))
+            view.sizingOptions = [.minSize,.maxSize,.intrinsicContentSize]
+            panel.contentView = view
+            panel.setContentSize(view.fittingSize)
+            panel.center()
+            settingsPanel = panel
+        }
+        NSApp.activate()
+        settingsPanel?.makeKeyAndOrderFront(nil)
+        ServiceSettings.shared.refresh()
+    }
+
+    private func refreshShortcut() {
+        guard let shortcut else { return }
+        editor.shortcutLabel = shortcut.active ? shortcut.combo.label : "Shortcut unavailable"
+        status.menu?.item(at: 0)?.title = "Use Selected Text     " + editor.shortcutLabel
+    }
+
+    @objc private func enableAccess() {
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func useSelection() {
+        guard !inserting, !capturing, window != nil, NSApp.modalWindow == nil else { return }
+        if let quick { quick.raise(); return }
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              front.processIdentifier != ProcessInfo.processInfo.processIdentifier else { openEditor(); return }
+        editor.trusted = AXIsProcessTrusted()
+        guard editor.trusted else {
+            let alert = NSAlert()
+            alert.messageText = "macOS hasn’t granted this copy of PromptCast access"
+            alert.informativeText = "Enable PromptCast in Privacy & Security. If the switch is already on, remove the PromptCast entry, then add this copy again.\n\n\(Bundle.main.bundlePath)\n\nYou can also right-click selected text and choose Services → Rewrite with PromptCast in supported apps."
+            alert.addButton(withTitle: "Open Settings…")
+            alert.addButton(withTitle: "Cancel")
+            if window.isMiniaturized { alert.addButton(withTitle: "Restore Editor") }
+            alert.window.level = .modalPanel
+            NSApp.activate()
+            switch alert.runModal() {
+            case .alertFirstButtonReturn: enableAccess()
+            case .alertThirdButtonReturn: openEditor()
+            default: front.activate(options: [])
+            }
+            return
+        }
+        capturing = true
+        let selection = Selection.read(from: front)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (selection == nil ? 0.18 : 0)) { [weak self] in
+            guard let self else { return }
+            self.capturing = false
+            guard front.isActive else { return }
+            guard let target = selection ?? Selection.read(from: front, allowCopy: true) else {
+                let alert = NSAlert()
+                alert.window.level = .modalPanel
+                alert.messageText = "PromptCast couldn’t read selected text in \(front.localizedName ?? "this app")"
+                alert.informativeText = "Select text in an editable field and press \(self.editor.shortcutLabel) again. If the app supports Services, you can also right-click and choose Services → Rewrite with PromptCast."
+                alert.addButton(withTitle: "OK")
+                alert.addButton(withTitle: self.window.isMiniaturized ? "Restore Editor" : "Open Editor")
+                NSApp.activate()
+                if alert.runModal() == .alertSecondButtonReturn { self.openEditor() }
+                else { front.activate(options: []) }
+                return
+            }
+            let action = QuickAction(text: target.input, origin: target)
+            self.quick = action
+            action.onFinish = { [weak self] in self?.quick = nil }
+            action.show()
+        }
+    }
+
+    @MainActor @objc func rewriteSelection(_ board: NSPasteboard, userData: String?,
+                                error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        serve(board, refineImmediately: false, error: error)
+    }
+
+    @MainActor @objc func refineSelection(_ board: NSPasteboard, userData: String?,
+                               error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        serve(board, refineImmediately: true, error: error)
+    }
+
+    @MainActor private func serve(_ board: NSPasteboard, refineImmediately: Bool,
+                       error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        guard quick == nil, !capturing, !inserting, NSApp.modalWindow == nil,
+              let text = Links.read(board) else {
+            error.pointee = "Finish the current action and select editable text first."
+            return
+        }
+        let action = QuickAction(text: text, origin: nil)
+        if refineImmediately && !action.skills.contains(where: { $0.id == "text-refinement" }) {
+            error.pointee = "The text-refinement skill is missing. Choose Rewrite with PromptCast to select another skill."
+            return
+        }
+        quick = action
+        defer { quick = nil }
+        guard let result = action.runService(refineImmediately: refineImmediately) else { return }
+        board.clearContents()
+        if !board.setString(result, forType: .string) { error.pointee = "Could not return the result." }
+    }
+
+    @objc private func changeShortcut() {
+        shortcut?.configure()
+        refreshShortcut()
+        if !window.isVisible && !window.isMiniaturized { NSApp.hide(nil) }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        editor.trusted = AXIsProcessTrusted()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openEditor()
+        return true
+    }
+
+    @objc private func openEditor() {
+        guard !inserting, !capturing, window != nil else { return }
+        let hasDraft = editor.busy || editor.includeScreen || editor.result != nil || !editor.source.isEmpty
+        if window.isMiniaturized || (window.isVisible && (hasDraft || window.isKeyWindow)) {
+            NSApp.activate()
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
+        let front = NSWorkspace.shared.frontmostApplication
+        origin = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : front
+        let selection = origin.flatMap { Selection.read(from: $0) }
+        if selection == nil, let app = origin, app.bundleIdentifier == "com.tinyspeck.slackmacgap", AXIsProcessTrusted() {
+            // Slack sometimes exposes its accessibility tree on the next run loop.
+            capturing = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
+                guard let self else { return }
+                self.capturing = false
+                guard app.isActive else { return }
+                self.present(selection: Selection.read(from: app))
+            }
+        } else {
+            present(selection: selection)
+        }
+    }
+
+    private func present(selection: Selection?) {
+        editorAnchor = selection.flatMap { Placement.near($0) }
+        editor.start(selection)
+        if let placement = editorAnchor {
+            window.setFrameOrigin(placement.origin(for:window.frame.size))
+        }
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        closeEditor()
+        return false
+    }
+
+    @objc private func closeEditor() {
+        if let quick { quick.finish(); return }
+        guard !inserting else { return }
+        window.orderOut(nil)
+        editor.reset()
+        origin?.activate(options: [])
+        origin = nil
+        NSApp.hide(nil)
+    }
+
+    private func replace(_ selection: Selection, with text: String) {
+        guard !inserting, !text.trimmed.isEmpty else { return }
+        inserting = true
+        window.orderOut(nil)
+        selection.app.activate(options: [])
+        Task { @MainActor [weak self] in
+            let outcome = await selection.replace(with: text)
+            guard let self else { return }
+            self.inserting = false
+            if outcome.shouldDismiss(result: text, copy: copyText) {
+                self.editor.reset()
+                self.origin = nil
+            } else {
+                self.editor.notice = outcome.message
+                NSApp.activate()
+                self.window.makeKeyAndOrderFront(nil)
+            }
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) { quick?.finish(); editor.cancel() }
+}
+
+signal(SIGPIPE, SIG_IGN)
+let app = NSApplication.shared
+let delegate = PromptCast()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()

@@ -1,0 +1,131 @@
+# PromptCast
+
+PromptCast is a native macOS menu bar app that lets you use **Codex** or **Claude Code** wherever you write. Select text, press **Control–Option–Space** (⌃⌥Space), and choose an action. PromptCast tries to replace the selection in place. You decide when to send it.
+
+| With “when can we ship?” selected | What happens |
+| --- | --- |
+| **Text Refinement** | The starter skill polishes the draft to “When can we ship?” |
+| **Use selection as prompt** | The assistant tries to answer the question and may ask which release you mean. |
+
+You can also use right-click **Services** or open the full editor to preview a result. Connected apps and screen capture start off. The configurable shortcut requires macOS selection access.
+
+## Quick start
+
+This is a source distribution. You need macOS 14 or later, Apple Command Line Tools with Swift, and a signed-in Codex CLI or Claude Code for live requests. Run `xcode-select --install` if you need the developer tools. Build from the project root in a logged-in desktop session. Quit an existing copy of PromptCast before installing an update.
+
+```sh
+./test.sh
+./Tools/install-example.sh
+./build.sh --install
+open "$HOME/Applications/PromptCast.app"
+```
+
+The example installer adds [Text Refinement](Examples/text-refinement/SKILL.md) to your local skills only if neither skill directory already has that name. Skip this step to keep just your existing skills. Without Text Refinement, the picker defaults to prompt mode and the immediate refinement Service requires installing the skill.
+
+**First run** — Click the provider name in the editor or choose **AI Service & Apps…** from the menu bar. Use **Sign in…** to start the official CLI login in Terminal. Finish it there, then click **Refresh**. Select a signed-in service. PromptCast stores the service choice locally and never asks for your password or copies credentials.
+
+Use **Enable Selection Access…** for the global shortcut. In a disposable document, select “when can we ship?” and try **Text Refinement** with **Apps off**, no folder and **Full screen** off. The skill should return “When can we ship?” Choose **Use selection as prompt** to answer the question instead. If there is no release context, a follow-up question is reasonable.
+
+**Privacy** — The chosen provider receives the selection, the full instructions of any selected skill and any enabled context. Codex also receives your configured writing guidance and a list of enabled skill names and descriptions. It can load additional relevant skill instructions even with connected apps off. App reads start off. The folder is a separate Codex preference that remains active until cleared. Full screen is optional for each request. A link in your selection remains part of the text even if app reads are off. Review the result before sending.
+
+**Troubleshooting** — If the service is missing, install its CLI and sign in. PromptCast checks the ChatGPT and Codex application bundles, common Homebrew locations and the current user's local binary directory. The app uses the CLI’s sign-in, not the presence of an open desktop chat. A missing app connection does not prevent writing. If the writer itself cannot be isolated, the request stops.
+
+## Compact picker and progress
+
+PromptCast places the picker near your selected words. It uses the pointer when the source app can't report the selection's location. The picker tries below the selection, then above or beside it to stay on the visible display. Scroll the preview to read longer selections and links.
+
+While the service works, a typing cat floats without a panel background near the selected text, the original pointer position or the editor’s action button. The label shows the provider, elapsed seconds and current activity. It can show loading skills, connecting, checking apps, thinking or writing when those events are available. During quieter periods it shows **Working**. It never displays reasoning text, partial drafts or tool arguments. Click **×** or press **Esc** while the pet has focus to stop. The editor returns to its previous size when the request ends. The animation respects the macOS Reduce Motion setting.
+
+## Connected apps and folder context
+
+Open **Apps off** or **AI Service & Apps…** to see available read-only services. Connect an app in your provider first, then refresh. You can turn on **Use approved apps** first. Until you check a service, the picker shows **Choose apps** and no app can be read. Checking a service authorizes its supported reads and turns on the switch.
+
+**Select All** checks every currently available app and turns on read access. Apps connected later still require approval. **Deselect All** clears all saved approvals, including unavailable apps. To pause reads and keep your choices, turn off **Use approved apps**. These choices are local to this Mac and apply to the picker, full editor and immediate Service. Review approvals after changing CLI accounts. An app’s presence in the inventory does not guarantee access to a particular document.
+
+PromptCast currently supports eligible Codex reads from GitHub, Gmail, Google Drive, Google Calendar, iCloud Calendar, ChatGPT Space and linked Slack messages. It filters the returned inventory and omits unsupported tools. If discovery fails or an approved service is missing, the request continues with the remaining context. Inspect the last request status in the service panel. The editor shows a notice when context was unavailable. No app reads are needed to use your Codex skills.
+
+Click **Add folder** in the picker or editor. PromptCast remembers the path across requests and restarts. Click the folder name to change it or the × to clear it. Hover to see its full path. The same folder and saved app approvals also apply to the immediate **Refine Text with PromptCast** service. Use **Rewrite with PromptCast** to adjust context first.
+
+Codex can search filenames and file text and read relevant excerpts. Supported formats include source code, Markdown, text, CSV, JSON, RTF and PDFs with text. PromptCast skips hidden items, symlinks, several common build and dependency directories, common credential filenames and files over 4 MB. It indexes up to 10,000 files and scans up to about 32 MB per search. Choose a focused project folder that is safe to share. Matches, file text and connected app results may be sent to Codex. No folder is selected on first use.
+
+Every Codex action starts a fresh writing thread, even with apps off. PromptCast checks that the writer has apps and web search disabled and no enabled MCP servers before submitting text. An isolated process provides approved read operations. A separate discovery process reads skill metadata without a model turn. The selected folder is accessible through bounded, read-only search and excerpt tools. Its root AGENTS.override.md or AGENTS.md supplies writing conventions. Never select a folder containing material you cannot share.
+
+## Right-click actions
+
+Select text in an editable field and right-click it. In apps that expose macOS **Services**, you can choose either action. Some apps also list **Services** under the app name in the menu bar.
+
+- **Refine Text with PromptCast** sends the selection to the selected service immediately with your `text-refinement` skill. It returns the rewrite to the same field. This action never attaches a screenshot.
+- **Rewrite with PromptCast** opens the skill and prompt picker. Choose a skill or use the selected text as your prompt. Check **Full screen** if you want to share the main display with the selected service for that request.
+
+The app passes selected text to PromptCast and receives the result through a dedicated Services pasteboard. Services works without Accessibility permission and has a 165-second limit including time to choose an action. If an app has its own context menu without Services, use the PromptCast keyboard shortcut.
+
+## Links in your selection
+
+PromptCast passes HTTP and HTTPS destinations alongside the displayed link text. Check the preview for the URL before you run. PromptCast uses macOS link attributes and, in Slack, can issue Copy to recover a message link from the selected text. This can update the clipboard even if you cancel. Services and **Use clipboard** also accept rich text and HTML. When the source provides only a label, PromptCast cannot infer its URL.
+
+### Ask about a linked Slack message
+
+Approve Slack in **AI Service & Apps…** if it is available. Include a Slack message link in your selection and choose a skill or the prompt action. The **Slack link** control applies to both. Uncheck it to exclude Slack reads for this request. Other approved apps remain available.
+
+PromptCast recognizes up to five distinct HTTPS message links of the form https://workspace.slack.com/archives/CHANNEL/pTIMESTAMP, including replies with a thread_ts query. It uses the signed-in Codex app server’s read-only Slack thread tool and passes only the matching message text and reference to the writing step. General Slack search is disabled. Only messages matching a selected link are included.
+
+When a link cannot be read, PromptCast continues with available context. Review the result before using it. You can supply relevant text manually if needed.
+
+## Including a screenshot
+
+**Full screen** starts unchecked in the picker and full editor. Leave it off to exclude screenshots. When checked, the editor action or **Run & Replace** hides PromptCast, captures the entire main display once, and sends the screenshot with the text to the selected service. No area selection or preview is required. Close or hide anything private on that screen first. Only the text result goes back to your draft.
+
+macOS may ask for screen recording access. If capture fails, the request stops. The toggle resets after each request, so choose it again if you retry with a screenshot. **Retry replacement** uses the existing result without capturing anything. PromptCast removes temporary images after capture and on normal request completion.
+
+If capture fails after an update even though the switch is on, the permission may belong to an older build. Quit PromptCast. In **System Settings → Privacy & Security → Screen & System Audio Recording**, remove the old PromptCast entry and add the installed copy from `~/Applications/PromptCast.app`. Reopen PromptCast. This permission is separate from selection access.
+
+To draft a reply using a visible conversation, select a question such as “What should I reply?”, choose **Use selection as prompt**, check **Full screen** and click **Run & Replace**. Keep the conversation visible on the main display.
+
+## Replacing a selection
+
+1. In the cat menu choose **Enable Selection Access…**. Turn on PromptCast in **System Settings → Privacy & Security → Device Control and Data Access** (called **Accessibility** on some macOS versions). If macOS still shows an old build after an update, remove the old entry and add the app in your home Applications folder again.
+2. In a chat composer or another editable field, select the words to replace. Press your PromptCast shortcut (**Control–Option–Space** by default) or use **Use Selected Text** in the menu bar. The action picker shows a scrollable preview of your selection. A minimized draft stays separate.
+3. Type to filter actions, then use **↑** or **↓** to highlight a skill such as **Text Refinement**. You can also click a row. Choose **Use selection as prompt** if the selected words themselves are an instruction like “Write a short birthday greeting for a colleague.”
+4. Click **Run & Replace** or press Return. Keep the original selection in place. The output replaces the selection without a second confirmation. Check your draft before sending it. PromptCast never presses Return in the chat. Esc clears a search, closes an unfiltered picker or stops a running request.
+
+The shortcut checks the app, field, selected text and, when available, the window and range. PromptCast puts the result on the clipboard and invokes Paste so web editors receive a paste event. It never sends the message. It checks for the expected text twice before dismissing the result. If the selection changes or the edit cannot be confirmed, PromptCast automatically copies the result and closes. Check the field first. If the result is missing, use **⌘V** to paste it where you want it. PromptCast only shows the recovery window if the clipboard write also fails.
+
+The clipboard can change during capture and replacement. Rich text, links and mentions may lose their styling. The Services route returns the result directly to the requesting app, which controls insertion. It does not use the shortcut’s field verification.
+
+## Optional full editor
+
+**Open PromptCast** in the menu bar opens the full editor for manual input, preview or clipboard use. Choose **Ask Codex** or **Ask Claude** and type your prompt, or click the action name to search for a skill. Return confirms the highlighted action in this list. **Command–K** switches between prompt mode and text refinement without clearing your text. Press **Command–Return** or click **Refine**, **Ask Codex**, **Ask Claude** or **Apply skill** to preview the result. You can edit it before copying or replacing. **Esc** goes back. PromptCast does not start at login by default.
+
+## Minimizing the editor
+
+Click the yellow window button or press **Command–M**. Your draft and result stay in the editor while minimized. A running request continues. Choose **Open PromptCast** from the menu bar to restore the same window. If PromptCast can’t read a new selection, you can choose **Restore Editor** from the alert. **Command–W** closes the editor and clears the draft.
+
+## Changing the shortcut
+
+Click the cat icon in the menu bar and choose **Change Shortcut…**, or click the keys at the top right of the editor. Press your preferred combination, then click **Save**. Include Control, Option or Command. Choose an unused combination because global shortcuts can override shortcuts in other apps. **Restore Default** switches back to Control–Option–Space. PromptCast remembers your choice after quitting.
+
+## What runs
+
+- **Codex** uses your CLI’s configured model and requests high reasoning effort for prompts and skills. It loads local CLI writing instructions and personal guidance from AGENTS.override.md or AGENTS.md in the Codex home if present. It does not import desktop conversations, memories or unrelated chats.
+- **Skills** come from the CLI’s enabled personal, project and plugin entries. The personal text-refinement skill is pinned first. Plugin labels identify their source. Hover over an action to inspect its path. PromptCast checks the chosen file against a fresh inventory and includes the full SKILL.md. Either action can request additional enabled instructions by ID. These are text-only skills. Scripts, plugin actions and additional skill reference files are not executed or loaded.
+- **Claude** uses Claude Code in safe mode with tools, MCP, slash commands and session persistence disabled. It accepts typed prompts, explicitly selected local skills from ~/.claude/skills and ~/.agents/skills, and optional screen images. Codex-specific guidance, on-demand skill loading, connected apps and folder access are unavailable in this mode. The saved Codex folder is retained when switching back.
+- Every request uses a private temporary directory and standard input. PromptCast stores no draft history. The selected CLI and account policies still apply. Clipboard managers can retain copied text. The encoded request including an explicit skill is limited to 256 KB. A writing request has a 120-second timeout.
+
+## Development
+
+The default tests run offline. The optional live suite uses your signed-in Codex account and expects an enabled `text-refinement` skill that behaves like the starter. It sends synthetic text, a generated image and sample folder content, along with applicable CLI guidance and skill information. It can use your provider quota. Quit PromptCast before replacing it.
+
+The app targets macOS 14 and later. The release review used macOS 27.0.1 and Swift 6.2.3 on Apple silicon. Live Codex checks used CLI 0.177.4. Claude Code 2.1.220 was checked for command availability with simulated response tests. Live Claude and Slack access were not verified. The Codex integration uses the experimental app-server interface, so CLI compatibility may vary.
+
+```sh
+./test.sh
+./test.sh --live  # sends test prompts, a synthetic image and sample folder content to Codex
+./build.sh --install
+open "$HOME/Applications/PromptCast.app"
+```
+
+The build is locally ad-hoc signed. The internal bundle identifier and folder preference key retain the original names for compatibility with earlier installations. After a rebuild, macOS may require removing and adding PromptCast again in Device Control and Data Access and Screen & System Audio Recording. To uninstall, quit from the menu bar, remove the app from Accessibility if enabled, and move ~/Applications/PromptCast.app to the Trash.
+
+## Testing web editors
+
+Run `zsh Tests/build-composer.sh` and open `.build/WebComposer.app` to use the local test editor. **Select middle sentence** highlights only the text between the separators. Run PromptCast and confirm that both the visible field and the saved draft change, with one paste and one accepted change. Reset, enable **Reject edits**, reselect the middle, and run the global shortcut again. Expect zero accepted changes and a closed picker. Disable rejection, reselect the original words, and press **⌘V** to verify the copied result. The local fixture makes no network requests. Running the skill sends the sample to the chosen service.

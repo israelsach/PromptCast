@@ -1,0 +1,297 @@
+import SwiftUI
+import AppKit
+
+final class Editor: ObservableObject {
+    @Published var skills = [Skill]()
+    @Published var mode = Transform.asPrompt
+    @Published var source = ""
+    @Published var result: String?
+    @Published var notice = ""
+    var showProgress: (Bool) -> Void = { _ in }
+    @Published var busy = false {
+        didSet { if busy != oldValue { showProgress(busy) } }
+    }
+    @Published var includeScreen = false
+    @Published var includeSlack = true
+    @Published var trusted = false
+    @Published var revision = UUID()
+    var target: Selection?
+    @Published var shortcutLabel = ""
+    var changeShortcut: () -> Void = {}
+    var requestAccess: () -> Void = {}
+    var dismiss: () -> Void = {}
+    var replace: (Selection, String) -> Void = { _, _ in }
+    private var job: CodexRun?
+    var activity: WorkActivity? { job?.activity }
+
+    var canRun: Bool {
+        !busy && !source.trimmed.isEmpty
+    }
+    func start(_ selection: Selection?) {
+        reset()
+        skills = Skill.discover(provider:Provider.current, folder:ServiceSettings.shared.folder)
+        mode = skills.contains(where: { $0.id == "text-refinement" }) ? "text-refinement" : Transform.asPrompt
+        trusted = AXIsProcessTrusted()
+        target = selection
+        source = selection?.input ?? ""
+        revision = UUID()
+    }
+    func reset() {
+        cancel()
+        source = ""
+        includeSlack = true
+        result = nil
+        target = nil
+        notice = ""
+    }
+    func clipboard() {
+        guard let text = Links.read(.general) else {
+            notice = "No text on the clipboard."
+            return
+        }
+        source = text
+        target = nil
+        notice = ""
+    }
+    func cancel() {
+        includeScreen = false
+        job?.cancel()
+        job = nil
+        busy = false
+    }
+    @MainActor func run() {
+        guard canRun else { return }
+        let input: Transform
+        do {
+            input = try Transform.selection(source, mode: mode, skills: skills)
+        } catch { notice = error.localizedDescription; return }
+        let run = CodexRun()
+        notice = ""
+        job = run
+        busy = true
+        run.start(input, includeScreen: includeScreen, includeSlack: includeSlack, options: .selected()) { [weak self] reply in
+            guard let self, self.job === run else { return }
+            self.job = nil
+            self.busy = false
+            self.includeScreen = false
+            switch reply {
+            case .success(let text):
+                ServiceSettings.shared.record(run)
+                self.result = text
+                self.notice = run.contextNotice
+            case .failure(let error): self.notice = error.localizedDescription
+            }
+        }
+    }
+    func copy() {
+        guard let text = result, !text.trimmed.isEmpty else { return }
+        if copyText(text) { dismiss() } else { notice = "Couldn’t copy. Select the result and press ⌘C." }
+    }
+}
+
+struct EditorView: View {
+    @ObservedObject var editor: Editor
+    let headerInset: CGFloat
+    @ObservedObject var settings = ServiceSettings.shared
+    @AppStorage(ContextOptions.folderKey) private var folderPath = ""
+    @FocusState private var focus: Field?
+    @State private var browsing = false
+    @State private var candidate = ""
+    @State private var query = ""
+    enum Field { case source, output }
+
+    private var isPrompt: Bool { editor.mode == Transform.asPrompt }
+    private var preview: Bool { editor.result != nil }
+    private var buttonTitle: String {
+        if isPrompt { return settings.provider.ask }
+        return editor.mode == "text-refinement" ? "Refine" : "Apply skill"
+    }
+    private var placeholder: String {
+        if isPrompt { return "Ask a question or describe what to write…" }
+        return editor.mode == "text-refinement" ? "Type or paste a draft to refine…" : "Type or paste text for this skill…"
+    }
+    private var output: Binding<String> {
+        Binding(get: { editor.result ?? "" }, set: { editor.result = $0 })
+    }
+
+    var body: some View {
+        VStack(spacing:0) {
+            HStack {
+                ProviderButton().disabled(editor.busy || preview)
+                Spacer()
+                Button(action:editor.changeShortcut) {
+                    HStack(spacing:7) {
+                        Image(systemName:"keyboard")
+                        KeyHint(editor.shortcutLabel)
+                    }
+                }.buttonStyle(QuietButton()).accessibilityLabel("Change shortcut \(editor.shortcutLabel)")
+                    .help("Change the shortcut for selected text").disabled(editor.busy)
+            }.padding(.leading,headerInset).padding(.trailing,14).frame(height:42)
+                .overlay(Text("PromptCast").font(.system(size:13,weight:.semibold)).foregroundStyle(Ink.secondary))
+            Rule()
+            if browsing {
+                browser
+            } else {
+                heading
+                field
+                if !preview {
+                    ContextControls(screen:$editor.includeScreen,slack:$editor.includeSlack,
+                                    text:editor.source,mode:editor.mode).disabled(editor.busy)
+                }
+                if !editor.notice.isEmpty {
+                    AlertLine(text:editor.notice)
+                }
+                footer
+            }
+        }
+        .frame(minWidth:516,minHeight:365).glass()
+        .onChange(of:settings.provider) {
+            editor.includeScreen = false
+            editor.includeSlack = true
+            editor.notice = ""
+            editor.skills = Skill.discover(provider:settings.provider,folder:settings.folder)
+            editor.mode = Transform.asPrompt
+            browsing = false
+        }
+        .onChange(of:folderPath) {
+            editor.skills = Skill.discover(provider:settings.provider,folder:settings.folder)
+            if !editor.skills.contains(where:{ $0.id == editor.mode }) { editor.mode = Transform.asPrompt }
+        }
+        .onChange(of:editor.revision) { browsing = false; focus = .source }
+        .onChange(of:browsing) { if !browsing { focus = .source } }
+        .onChange(of:preview) { focus = preview ? .output : .source }
+        .onAppear { focus = .source }
+        .onReceive(Timer.publish(every:2,on:.main,in:.common).autoconnect()) { _ in
+            guard NSApp.windows.contains(where: { $0.isVisible && $0.title == "PromptCast" }) else { return }
+            let trusted = AXIsProcessTrusted()
+            if editor.trusted != trusted { editor.trusted = trusted }
+        }
+    }
+
+    private func selectAction() {
+        editor.mode = candidate
+        browsing = false
+    }
+    private func back() {
+        if query.isEmpty { browsing = false } else { query = "" }
+    }
+    @ViewBuilder private var browser: some View {
+        let rows = Commands.matches(editor.skills,query)
+        CommandList(mode:$candidate,query:$query,rows:rows,skills:editor.skills,commit:selectAction,cancel:back)
+            .padding(.bottom,12)
+        ActionBar(busy:false,label:"Choose action") {
+            Button(action:back) { CommandLabel(query.isEmpty ? "Back" : "Clear","esc") }
+                .buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+            Button(action:selectAction) { CommandLabel("Choose","↩") }
+                .buttonStyle(LaunchButton()).keyboardShortcut(.defaultAction).disabled(!rows.contains(candidate))
+        }
+    }
+
+    private var heading: some View {
+        HStack {
+            Button {
+                candidate = editor.mode
+                query = ""
+                browsing = true
+            } label: {
+                HStack(spacing:10) {
+                    ActionIcon(id:editor.mode)
+                    Text(preview ? "Result" : Commands.title(editor.mode))
+                        .font(.system(size:18,weight:.semibold)).lineLimit(1)
+                    if preview {
+                        Text(Commands.title(editor.mode)).foregroundStyle(Ink.secondary).lineLimit(1)
+                    } else {
+                        Image(systemName:"chevron.down").font(.system(size:12,weight:.semibold)).foregroundStyle(Ink.secondary)
+                    }
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).disabled(preview || editor.busy)
+                .help(preview ? "Result" : "Choose an action")
+            Spacer()
+            if !preview && editor.skills.contains(where: { $0.id == "text-refinement" }) {
+                Button {
+                    editor.mode = isPrompt ? "text-refinement" : Transform.asPrompt
+                    focus = .source
+                } label: {
+                    CommandLabel(isPrompt ? "Text Refinement" : settings.provider.ask,"⌘ K")
+                }.buttonStyle(QuietButton()).keyboardShortcut("k").disabled(editor.busy)
+            }
+        }.padding(.leading,21).padding(.trailing,13).frame(height:49)
+    }
+
+    private var field: some View {
+        VStack(spacing:0) {
+            ZStack(alignment:.topLeading) {
+                if preview {
+                    TextEditor(text:output).focused($focus,equals:.output).accessibilityLabel("Result")
+                } else {
+                    if editor.source.isEmpty {
+                        Text(placeholder)
+                            .foregroundStyle(Ink.faint).padding(.horizontal,5).allowsHitTesting(false)
+                    }
+                    TextEditor(text:$editor.source).focused($focus,equals:.source)
+                        .disabled(editor.busy).accessibilityLabel(isPrompt ? "Prompt" : "Input")
+                }
+            }
+            .scrollContentBackground(.hidden).font(.system(size:16)).lineSpacing(4)
+            .frame(maxWidth:.infinity,minHeight:80,maxHeight:.infinity,alignment:.topLeading)
+            .padding(.horizontal,12).padding(.top,16)
+            .background(alignment:.bottom) {
+                if !preview && editor.source.isEmpty {
+                    Signal().frame(height:54).opacity(0.55)
+                }
+            }
+            HStack {
+                if let name = editor.target?.app.localizedName, !preview {
+                    Text("From \(name)")
+                } else if editor.source.isEmpty && !preview {
+                    if editor.trusted {
+                        Text("Select text in any app and press \(editor.shortcutLabel)")
+                    } else {
+                        Button(action:editor.requestAccess) {
+                            Label("Enable selection access…",systemImage:"cursorarrow.click")
+                        }.buttonStyle(.plain).foregroundStyle(Ink.accent)
+                            .help("Allow the shortcut to replace selected text. Right-click Services works without this permission.")
+                    }
+                } else {
+                    let count = (editor.result ?? editor.source).count
+                    Text(count == 1 ? "1 character" : "\(count) characters")
+                }
+                Spacer()
+                if !preview {
+                    Button { editor.clipboard() } label: {
+                        CommandLabel("Use clipboard","⇧ ⌘ V")
+                    }.buttonStyle(QuietButton()).keyboardShortcut("v",modifiers:[.command,.shift]).disabled(editor.busy)
+                }
+            }.font(.system(size:12)).foregroundStyle(Ink.faint).padding(.leading,16).padding(.trailing,6).frame(height:35)
+        }
+        .background(.black.opacity(0.19)).clipShape(RoundedRectangle(cornerRadius:13))
+        .overlay(RoundedRectangle(cornerRadius:13).strokeBorder(focus == nil ? Ink.line : Ink.accent.opacity(0.39)).allowsHitTesting(false))
+        .padding(.horizontal,18).padding(.bottom,preview ? 17 : 0)
+    }
+
+    private var footer: some View {
+        ActionBar(busy:editor.busy, label:preview ? "Editable" : "Preview first") {
+            if editor.busy {
+                Button(action:editor.cancel) { CommandLabel("Stop","esc") }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+            } else if preview {
+                Button { editor.result = nil; editor.notice = "" } label: { CommandLabel("Back","esc") }
+                    .buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+                Group {
+                    if let target = editor.target {
+                        Button(action:editor.copy) { CommandLabel("Copy","⇧ ⌘ C") }
+                            .buttonStyle(QuietButton()).keyboardShortcut("c",modifiers:[.shift,.command])
+                        Button { editor.replace(target,editor.result ?? "") } label: { CommandLabel("Replace","⌘ ↩") }
+                            .buttonStyle(LaunchButton()).keyboardShortcut(.return,modifiers:.command)
+                    } else {
+                        Button(action:editor.copy) { CommandLabel("Copy","⌘ ↩") }
+                            .buttonStyle(LaunchButton()).keyboardShortcut(.return,modifiers:.command)
+                    }
+                }.disabled((editor.result ?? "").trimmed.isEmpty)
+            } else {
+                Button(action:editor.dismiss) { CommandLabel("Cancel","esc") }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+                Button(action:editor.run) { CommandLabel(buttonTitle,"⌘ ↩") }
+                    .buttonStyle(LaunchButton()).keyboardShortcut(.return,modifiers:.command).disabled(!editor.canRun)
+            }
+        }
+    }
+}

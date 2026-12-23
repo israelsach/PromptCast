@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>PromptCast · Local composer test</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>
+body{font:18px system-ui;max-width:680px;margin:10vh auto;color:#132331;background-color:#f4f7fa}section{border-radius:18px;background:white;padding:24px}label,p,output{font-size:14px}p{color:#455985}div{min-height:90px;padding:16px;border-radius:12px;border:1px solid #999;white-space:pre-wrap;}button{font-size:14px;padding:6px 10px;margin-top:16px;}#saved{font-weight:600;}
+</style>
+<h2>PromptCast · Local composer test</h2>
+<section>
+<label for="draft">Draft</label>
+<div id="draft" contenteditable="true" role="textbox" aria-label="Draft" aria-multiline="true" spellcheck="false">Before | hey can u share the noets? | After</div>
+<button id="select">Select middle sentence</button>
+<button id="link">Select a linked prompt</button>
+<button id="reset">Reset</button>
+<label><input type="checkbox" id="block"> Reject edits</label>
+<p>Saved draft</p>
+<output id="saved"></output>
+<p id="events" aria-live="polite"></p>
+</section>
+<script>
+let draft = document.querySelector('#draft'), saved=document.querySelector('#saved'), report=document.querySelector('#events');
+let initial=draft.textContent, pastes=0, changes=0;
+function render(){ report.textContent='Paste events '+pastes+' · Accepted changes '+changes; }
+document.querySelector('#link').onclick=()=>{
+  draft.innerHTML='Before | Return only the URL of <a href="https://sample.slack.com/archives/C123/p1234567890123456">the conversation</a> | After';
+  saved.textContent=draft.textContent;pastes=changes=0;render();draft.focus();
+  const range=document.createRange();range.setStart(draft.firstChild,9);range.setEndAfter(draft.querySelector("a"));
+  const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+};
+document.querySelector('#reset').onclick=()=>{draft.textContent=saved.textContent=initial;pastes=changes=0;render()};
+document.querySelector('#select').onclick=()=>{
+  draft.focus();
+  const range=document.createRange();
+  range.setStart(draft.firstChild,9);range.setEnd(draft.firstChild,initial.length-8);
+  const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+};
+draft.addEventListener('paste', e=>{pastes++; render(); if(document.querySelector('#block').checked)e.preventDefault()});
+draft.addEventListener('input', e=>{
+ if(document.querySelector('#block').checked){draft.textContent=saved.textContent;return}
+ saved.textContent=draft.innerText;changes++;render();
+});
+saved.textContent=initial;render();
+</script>
+</html>
