@@ -4,7 +4,7 @@ PromptCast is a native macOS menu bar app that lets you use **Codex** or **Claud
 
 | With “when can we ship?” selected | What happens |
 | --- | --- |
-| **Text Refinement** | The starter skill polishes the draft to “When can we ship?” |
+| **Text Refinement** (if installed) | Your skill applies its own rules. One possible result is “When can we ship?” |
 | **Use selection as prompt** | The assistant tries to answer the question and may ask which release you mean. |
 
 You can also use right-click **Services** or open the full editor to preview a result. Connected apps and screen capture start off. The configurable shortcut requires macOS selection access.
@@ -15,20 +15,23 @@ This is a source distribution. You need macOS 14 or later, Apple Command Line To
 
 ```sh
 ./test.sh
-./Tools/install-example.sh
 ./build.sh --install
 open "$HOME/Applications/PromptCast.app"
 ```
 
-The example installer adds [Text Refinement](Examples/text-refinement/SKILL.md) to your local skills only if neither skill directory already has that name. Skip this step to keep just your existing skills. Without Text Refinement, the picker defaults to prompt mode and the immediate refinement Service requires installing the skill.
-
 **First run** — Click the provider name in the editor or choose **AI Service & Apps…** from the menu bar. Use **Sign in…** to start the official CLI login in Terminal. Finish it there, then click **Refresh**. Select a signed-in service. PromptCast stores the service choice locally and never asks for your password or copies credentials.
 
-Use **Enable Selection Access…** for the global shortcut. In a disposable document, select “when can we ship?” and try **Text Refinement** with **Apps off**, no folder and **Full screen** off. The skill should return “When can we ship?” Choose **Use selection as prompt** to answer the question instead. If there is no release context, a follow-up question is reasonable.
+**Your skills** — The default installation leaves your skills untouched. Codex lists enabled personal, project and plugin skills through its CLI. Claude Code mode looks in `~/.claude/skills` and then `~/.agents/skills`. Hover over a skill in the picker to see its file path. PromptCast reads the selected skill’s own `SKILL.md` when you run it. The app does not bundle the repository example or use it as a fallback.
+
+Use **Enable Selection Access…** for the global shortcut. In a disposable document, select “when can we ship?” with **Apps off**, no folder and **Full screen** off. Try **Use selection as prompt** to answer the question or choose one of your skills to transform it. If you have no skills installed, prompt mode still works.
 
 **Privacy** — The chosen provider receives the selection, the full instructions of any selected skill and any enabled context. Codex also receives your configured writing guidance and a list of enabled skill names and descriptions. It can load additional relevant skill instructions even with connected apps off. App reads start off. The folder is a separate Codex preference that remains active until cleared. Full screen is optional for each request. A link in your selection remains part of the text even if app reads are off. Review the result before sending.
 
 **Troubleshooting** — If the service is missing, install its CLI and sign in. PromptCast checks the ChatGPT and Codex application bundles, common Homebrew locations and the current user's local binary directory. The app uses the CLI’s sign-in, not the presence of an open desktop chat. A missing app connection does not prevent writing. If the writer itself cannot be isolated, the request stops.
+
+## Optional starter skill
+
+If you want a sample writing skill, run `./Tools/install-example.sh` separately. It copies the [Text Refinement example](Examples/text-refinement/SKILL.md) to `~/.agents/skills/text-refinement/SKILL.md` only if neither `~/.agents/skills` nor `~/.codex/skills` already has a `text-refinement` entry. The local copy is independent of this repository. The immediate **Refine Text with PromptCast** Service requires an available `text-refinement` skill.
 
 ## Compact picker and progress
 
