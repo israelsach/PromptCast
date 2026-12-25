@@ -18,7 +18,7 @@ final class FolderReader {
         guard info?.isDirectory == true, info?.isReadable == true else { throw Self.unavailable }
     }
 
-    private func index() throws {
+    private func index(check: () throws -> Void = {}) throws {
         guard !indexed else { return }
         let manager = FileManager.default
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey]
@@ -26,6 +26,7 @@ final class FolderReader {
             options:[.skipsHiddenFiles, .skipsPackageDescendants]) else { throw Self.unavailable }
         var visited = 0
         for case let url as URL in entries {
+            if visited % 64 == 0 { try check() }
             visited += 1
             if visited > 30000 || files.count >= 10000 { limited = true; break }
             guard let info = try? url.resourceValues(forKeys:keys), info.isSymbolicLink != true else {
@@ -91,5 +92,56 @@ final class FolderReader {
         let text = try content(path)
         let piece = text.dropFirst(offset).prefix(24000)
         return String(piece) + (piece.endIndex < text.endIndex ? "\n[More at offset \(offset + piece.count)]" : "")
+    }
+}
+
+extension FolderReader {
+    // Local keyword search for the Claude review screen. The existing folder
+    // index and content checks are also used by Codex's read-only tools.
+    func excerpts(_ query: String, automatic: Bool, check: () throws -> Void) throws
+        -> (sources: [ClaudeSource], partial: Bool) {
+        let ignored = Set("the and for from this that with about what when where how why who can could should would our are does please tell give summarize explain file folder use using project selected read show find write draft skill text".split(separator:" ").map(String.init))
+        var seen = Set<String>()
+        let words = query.prefix(4096).lowercased().split { !$0.isLetter && !$0.isNumber && !"_-.".contains($0) }
+            .map { String($0).trimmingCharacters(in:CharacterSet(charactersIn:"._-")) }
+            .filter { !$0.isEmpty && $0.count <= 128 && (!automatic || ($0.count >= 2 && !ignored.contains($0))) && seen.insert($0).inserted }
+        let terms = Array(words.prefix(10))
+        guard !terms.isEmpty else { return ([],false) }
+        try index(check:check)
+        var candidates = [(path:String,score:Int)]()
+        for path in files.keys {
+            let components = path.lowercased().components(separatedBy:"/")
+            guard let leaf = components.last, !["claude.md","claude.local.md","agents.md","agents.override.md","skill.md"].contains(leaf),
+                  !components.contains(where:{ $0.hasPrefix(".") || ["credentials","secrets","chats","sessions","logs"].contains($0) }),
+                  path.rangeOfCharacter(from:.controlCharacters) == nil else { continue }
+            let score = terms.reduce(0) { sum, term in
+                sum + (leaf == term ? 100 : leaf.contains(term) ? 5 : 0)
+            }
+            candidates.append((path,score))
+        }
+        candidates.sort { $0.score == $1.score ? $0.path < $1.path : $0.score > $1.score }
+        var ranked = [(score:Int,source:ClaudeSource)]()
+        var remaining = 32_000_000, partial = limited
+        for (index, candidate) in candidates.enumerated() {
+            try check()
+            if index >= 500 || remaining <= 0 { partial = true; break }
+            guard let text = try? content(candidate.path), !text.isEmpty else { continue }
+            remaining -= text.utf8.count
+            var score = candidate.score, first: String.Index?
+            for term in terms {
+                if let hit = text.range(of:term,options:.caseInsensitive) {
+                    score += 1
+                    if first == nil { first = hit.lowerBound }
+                }
+            }
+            guard score > 0 else { continue }
+            let start = text.index(first ?? text.startIndex,offsetBy:-500,limitedBy:text.startIndex) ?? text.startIndex
+            let slice = text[start...].prefix(3000)
+            let excerpt = (start == text.startIndex ? "" : "…") + String(slice) + (slice.endIndex == text.endIndex ? "" : "…")
+            guard !excerpt.trimmed.isEmpty else { continue }
+            ranked.append((score,ClaudeSource(kind:.excerpt,path:candidate.path,text:excerpt)))
+        }
+        ranked.sort { $0.score == $1.score ? $0.source.path < $1.source.path : $0.score > $1.score }
+        return (ranked.prefix(8).map(\.source), partial || ranked.count > 8)
     }
 }

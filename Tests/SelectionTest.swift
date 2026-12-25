@@ -116,6 +116,7 @@ import AppKit
             precondition(!Links.review(skill,result:expanded.replacingOccurrences(of:"#detail",with:"#different"),notice:"").isEmpty)
             precondition(Links.review(skill,result:expanded,notice:"").isEmpty)
             precondition(Links.review(.prompt(expanded),result:"no references",notice:"").isEmpty)
+            precondition(!Links.review(.prompt(expanded,skill:demo),result:"no references",notice:"").isEmpty)
             precondition(Links.review(.prompt(expanded),result:"needs context",notice:"Unavailable") == "Unavailable")
             let output = expanded.replacingOccurrences(of:"Attached epic:",with:"Please review:")
             precondition(Links.write(output,to:board,references:refs))

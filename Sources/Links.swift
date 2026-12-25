@@ -223,8 +223,8 @@ enum Links {
 
     static func review(_ input: Transform, result: String, notice: String) -> String {
         switch input {
-        case .prompt: return notice
-        case .apply(_,let source):
+        case .prompt(_,nil): return notice
+        case .prompt(let source,.some), .apply(_,let source):
             let originals = destinations(source).map(\.url)
             let returned = destinations(result).map(\.url)
             if !originals.isEmpty {

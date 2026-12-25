@@ -46,7 +46,15 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     let references: [Links.Link]
     @Published var needsReview = false
     @Published var skills: [Skill]
-    @Published var mode = ""
+    @Published var mode = "" {
+        didSet { if oldValue != mode { skillChoice = nil } }
+    }
+    @Published var review: ClaudeReview?
+    @Published var skillChoice: ClaudePrompt.Choice?
+    var needsSkillChoice: Bool {
+        ServiceSettings.shared.provider == .claude && mode == Transform.asPrompt &&
+            skillChoice == nil && ClaudePrompt(text,skills:skills) != nil
+    }
     @Published var phase = SkillLoader.Phase.loading
     private let loader: SkillLoader
     private var immediate = false
@@ -81,6 +89,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func reload() {
+        review = nil
         immediate = false
         let settings = ServiceSettings.shared
         skills = []
@@ -95,6 +104,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
                 self.phase = .failed
             case .success(let skills):
                 self.skills = skills
+                if !self.loader.notice.isEmpty { self.warning = self.loader.notice }
                 let automatic = self.immediate && self.mode.isEmpty
                 self.immediate = false
                 self.mode = SkillLoader.initialMode(skills,choice:self.mode)
@@ -167,6 +177,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
 
     func finish() {
         guard panel != nil else { return }
+        review = nil
         loader.cancel()
         insertion?.cancel()
         insertion = nil
@@ -181,20 +192,38 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     @MainActor func submit() {
-        guard !busy, !mode.isEmpty else { return }
+        guard !busy, !mode.isEmpty, !needsSkillChoice else { return }
         let settings = ServiceSettings.shared
         guard loader.matches(settings.provider,settings.folder) else { reload(); return }
         immediate = false
         let request: Transform
         do {
-            request = try Transform.selection(text, mode: mode, skills: skills)
+            request = try Transform.selection(text, mode: mode, skills: skills,
+                                              provider:settings.provider,choice:skillChoice)
         } catch { warning = error.localizedDescription; return }
+        if let scope = ServiceSettings.shared.claudeScope(for:text,includeSlack:includeSlack) {
+            review = ClaudeReview(scope:scope,input:request)
+            return
+        }
+        send(request,sources:[])
+    }
+
+    @MainActor func approve(_ sources: [ClaudeSource]) {
+        guard let pending = review, !busy, pending.scope == ServiceSettings.shared.claudeScope(for:text,includeSlack:includeSlack) else {
+            review = nil
+            return
+        }
+        review = nil
+        send(pending.input,sources:sources)
+    }
+
+    @MainActor private func send(_ request: Transform, sources: [ClaudeSource]) {
         warning = ""
         let current = CodexRun()
         job = current
         activity = current.activity
         busy = true
-        current.start(request, includeScreen: includeScreen, includeSlack: includeSlack, options: .selected()) { [weak self] answer in
+        current.start(request, includeScreen: includeScreen, includeSlack: includeSlack, options: .selected(sources)) { [weak self] answer in
             guard let self, self.job === current else { return }
             self.job = nil
             self.busy = false
@@ -263,6 +292,15 @@ private struct QuickView: View {
     var body: some View {
         if action.busy {
             WorkingPet(activity:action.activity, stop:action.finish)
+        } else if let review = action.review {
+            ClaudeReviewView(review:review,screen:action.includeScreen,compact:true,
+                             back:{ action.review = nil },approve:action.approve)
+                .frame(width:516).fixedSize(horizontal:false,vertical:true).glass()
+                .onChange(of:settings.claudeScope(for:action.text,includeSlack:action.includeSlack)) {
+                    action.review = nil
+                    action.includeScreen = false
+                    action.reload()
+                }
         } else {
             picker
                 .onChange(of:settings.provider) {
@@ -289,7 +327,8 @@ private struct QuickView: View {
                 CommandList(mode:$action.mode,query:$query,rows:rows,skills:action.skills,source:action.origin?.app,
                             selection:action.text,commit:action.submit,cancel:cancel,phase:action.phase,retry:action.reload)
                 ContextControls(screen:$action.includeScreen,slack:$action.includeSlack,
-                                text:action.text,mode:action.mode)
+                                choice:$action.skillChoice, text:action.text,mode:action.mode,
+                                skills:action.skills,phase:action.phase)
             }
             if !action.warning.isEmpty { AlertLine(text:action.warning) }
             ActionBar(busy:false) {
@@ -300,10 +339,10 @@ private struct QuickView: View {
                     Button("Copy result") { if action.copyResult(result) { action.finish() } }.buttonStyle(QuietButton())
                     Button(action.needsReview ? "Replace anyway" : "Retry replacement") { action.apply(result) }.buttonStyle(LaunchButton())
                 } else {
-                    Button(action:action.submit) { CommandLabel("Run & Replace","↩") }
+                    Button(action:action.submit) { CommandLabel(settings.claudeScope(for:action.text,includeSlack:action.includeSlack) == nil ? "Run & Replace" : "Review context","↩") }
                         .keyboardShortcut(.defaultAction).buttonStyle(LaunchButton())
-                        .disabled(!rows.contains(action.mode))
-                        .help("Replace the selection with the result from \(settings.provider.rawValue). Your message stays unsent.")
+                        .disabled(!rows.contains(action.mode) || action.needsSkillChoice)
+                        .help(settings.claudeScope(for:action.text,includeSlack:action.includeSlack) != nil ? "Review files and linked app sources before sending anything to Claude." : "Replace the selection with the result from \(settings.provider.rawValue). Your message stays unsent.")
                 }
             }
         }

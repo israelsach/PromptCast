@@ -38,13 +38,23 @@ open "$HOME/Applications/PromptCast.app"
 
 **First run** — Click the provider name in the editor or choose **AI Service & Apps…** from the menu bar. Use **Sign in…** to start the official CLI login in Terminal. Finish it there, then click **Refresh**. Select a signed-in service. PromptCast stores the service choice locally and never asks for your password or copies credentials.
 
-Choose **Enable Selection Access…** in the menu bar for the global shortcut. In a disposable document, try one of the prompts above with **Apps off**, no folder and **Full screen** off. You can also right-click selected text and choose **Services → Rewrite with PromptCast** in supported apps, or open the full editor to preview an answer.
+Choose **Enable Selection Access…** in the menu bar for the global shortcut. In a disposable document, try one of the prompts above with apps, personal style and **Full screen** off and no folder selected. You can also right-click selected text and choose **Services → Rewrite with PromptCast** in supported apps, or open the full editor to preview an answer.
 
-**Your skills** — The default installation leaves your skills untouched. Codex lists enabled personal, project and plugin skills through its CLI. Claude Code mode looks in `~/.claude/skills` and then `~/.agents/skills`. Hover over a skill in the picker to see its file path. PromptCast reads the selected skill’s own `SKILL.md` when you run it. The app does not bundle the repository example or use it as a fallback.
+**Your skills** — The default installation leaves your skills untouched. Codex lists enabled personal, project and plugin skills through its CLI. Claude mode lists local writing skills from `~/.claude/skills` (or the configured Claude directory), `~/.agents/skills` and supported user plugins. The source labels **Claude**, **Agents** and **plugin@marketplace** distinguish skills with the same name. Hover over a skill in the picker to see its file path. PromptCast reads the selected skill’s own `SKILL.md` when you run it. The app does not bundle the repository example or use it as a fallback.
 
-**Privacy** — The chosen provider receives the selection, the full instructions of any selected skill and any enabled context. Codex also receives your configured writing guidance and a list of enabled skill names and descriptions. It can load additional relevant skill instructions even with connected apps off. App reads start off. The folder is a separate Codex preference that remains active until cleared. Full screen is optional for each request. A link in your selection remains part of the text even if app reads are off. Review the result before sending.
+**Privacy** — The chosen provider receives the selection, the full instructions of any selected skill and any enabled context. Codex also receives your configured writing guidance and a list of enabled skill names and descriptions. It can load additional relevant skill instructions even with connected apps off. App reads start off. Each provider remembers its own folder until you clear it. Claude shows the proposed source text before sending. Full screen is optional for each request. A link in your selection remains part of the text even if app reads are off. Review the result before sending.
 
 **Troubleshooting** — If the service is missing, install its CLI and sign in. PromptCast checks the ChatGPT and Codex application bundles, common Homebrew locations and the current user's local binary directory. The app uses the CLI’s sign-in, not the presence of an open desktop chat. A missing app connection does not prevent writing. If the writer itself cannot be isolated, the request stops.
+
+## Asking Claude with a skill
+
+Choose Claude, then **Use selection as prompt** in the picker or **Ask Claude** in the editor. Try a prompt like `$brief summarize the release in two lines` if you have a skill named `brief`. You can also start with `/brief`, `Use brief` or `Use my Text Refinement skill`. Only a leading reference can suggest a skill. A mention later in the text stays part of the prompt.
+
+- **Include** confirms a single match. For duplicate names, use **Choose source**. Hover over the confirmed skill to inspect the file. Changing the draft or action clears the choice.
+- **Skip skill** sends the original prompt without skill instructions. A missing explicit reference requires this choice or another action. If an approved file disappears or is disabled before the request, the request stops.
+- Picking a skill directly applies it to the selection as quoted text. An embedded prompt or skill reference in that text cannot add another skill.
+
+PromptCast checks the installed plugin list in safe mode. It supports enabled user plugins with the standard `plugins/cache/<marketplace>/<plugin>/<version>/skills/<name>/SKILL.md` layout. Custom plugin paths, project and organization skills, legacy command files and linked skill directories are outside this scope. PromptCast filters personal skills marked off in the user settings and skips skills marked `user-invocable: false` in their frontmatter. This is a local writing-skill list, not a mirror of Claude Code’s complete command menu.
 
 ## Compact picker and progress
 
@@ -54,7 +64,37 @@ You can search while skills load. If discovery fails, choose **Retry** or explic
 
 While the service works, a typing cat floats without a panel background outside the text field when space permits, near the selection or by the editor’s action button. If only a pointer position is available, the cat moves to the opposite edge of the display. The label shows the provider, elapsed seconds and current activity. It can show loading skills, connecting, checking apps, thinking or writing when those events are available. During quieter periods it shows **Working**. It never displays reasoning text, partial drafts or tool arguments. Click **×** or press **Esc** while the pet has focus to stop. The editor returns to its previous size when the request ends. The animation respects the macOS Reduce Motion setting.
 
-## Connected apps and folder context
+## Personal style and project files in Claude
+
+The picker and editor offer two separate choices for Claude. Both start off and are remembered locally. They apply to Ask Claude, confirmed named skills and directly selected skills. You can use Claude without either.
+
+- **Personal style** offers the `CLAUDE.md` in your Claude configuration directory (normally `~/.claude`). Turn it off to stop reading that file. This is a writing preference, and the file can contain more than writing advice. Review the actual text before sharing.
+- **Add folder** remembers a project for Claude independently of Codex. Click the folder name to change it or × to clear it. PromptCast can offer the root `CLAUDE.md` as project guidance and search for relevant excerpts locally. Neither files nor project guidance start checked. Only choose folders you are allowed to read and share.
+
+When either option is active, choose **Review context**. Expand a row to inspect the exact text. Personal style starts checked if enabled. Select up to three sources in total. Only checked text and its label or relative path are added to your request. The prompt, approved skill and optional screenshot still apply. Uncheck all sources to run without files. **Esc** goes back without sending. The last request in **AI Service & Apps** lists the included sources for this session.
+
+Try asking “What blocks the Friday release?” with a folder containing a release note. Search uses keywords from the input. You can also enter a filename or different keywords and press **Search**. Run a new review to pick up file changes. PromptCast sends the snapshot you reviewed, so a subsequent file edit cannot silently replace its contents.
+
+Search uses the local folder filters below and checks up to 500 candidate files or about 32 MB of text. It shows up to eight matches, with one excerpt of up to 3,000 characters per matching file. It skips hidden items, symlinks, assistant settings folders and common sensitive filenames. Filename filters cannot identify every private file. Guidance must be readable UTF-8 text up to 32 KB. PromptCast does not expand imports or load nested rules. Missing guidance, an unavailable folder or no results leave the option to run without those sources.
+
+## Linked apps in Claude
+
+Choose Claude and open **Apps off** or **AI Service & Apps**. App access starts off. Check each service you want or use **Select All** for the installed clients. **Use approved apps** pauses access and remembers your choices. **Deselect All** clears them. These approvals are separate from Codex. PromptCast uses independent command-line clients for these reads. Signing in to Claude Desktop or connecting an app there does not set them up.
+
+| App | Supported link and excerpt | Local setup |
+| --- | --- | --- |
+| GitHub | A github.com issue or pull request. Title, state and description only. | [GitHub CLI](https://cli.github.com/manual/gh_auth_login) with repository read access |
+| Slack | A workspace message permalink, including a reply with a thread timestamp. Only the matching message text. | [Slack CLI with the api command](https://docs.slack.dev/tools/slack-cli/reference/commands/slack_api/) and an authorized bot or user environment available to PromptCast |
+| Google Docs | A docs.google.com document link. Plain paragraph text from the main body. | [Google Workspace CLI](https://github.com/googleworkspace/cli#authentication) with document read access |
+
+Use clients approved by your organization. **Setup** opens the relevant documentation. **Refresh** checks for executables in `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin` and `~/.slack/bin`. Installed means the command was found. Access is tested when you fetch. A Finder launch may lack settings available in a Terminal session. Never paste credentials into a prompt. These clients use their own account and logging settings.
+
+1. Include an HTTPS link in the selection or editor. For example, ask “What changed in https://github.com/github/spec-kit/pull/1?” Up to five distinct supported links appear in **Review context**. You can switch off **Slack link** for one request.
+2. Choose **Fetch** beside an item to read it through its client. PromptCast checks the Slack workspace before requesting a message. It does not search chats, follow links inside results or send your draft to the app. You can stop a fetch or continue without a failed source.
+3. Inspect the excerpt, then check it to share with Claude. Each app excerpt starts unchecked and contains up to 4,000 characters of source text. The three-source limit includes personal style and project files. Select **Preview** or **Run & Replace**. With **No sources**, only the original input, any chosen skill and an optional screenshot are sent. The original input still includes its links.
+4. Check **AI Service & Apps** after a successful run to see which apps contributed excerpts. Each new request requires a fresh fetch and review. This works for Ask Claude and both ways of choosing a skill.
+
+## Connected apps and folder context in Codex
 
 Open **Apps off** or **AI Service & Apps…** to see available read-only services. Connect an app in your provider first, then refresh. You can turn on **Use approved apps** first. Until you check a service, the picker shows **Choose apps** and no app can be read. Checking a service authorizes its supported reads and turns on the switch.
 
@@ -73,7 +113,7 @@ Every Codex action starts a fresh writing thread, even with apps off. PromptCast
 Select text in an editable field and right-click it. In apps that expose macOS **Services**, you can choose either action. Some apps also list **Services** under the app name in the menu bar.
 
 - **Rewrite with PromptCast** opens the picker. Use the selected text as your prompt or choose one of your skills. Check **Full screen** if you want to share the main display with the selected service for that request.
-- **Refine Text with PromptCast** sends the selection to the selected service immediately with your `text-refinement` skill. It returns the rewrite to the same field. This action never attaches a screenshot.
+- **Refine Text with PromptCast** uses your `text-refinement` skill immediately unless Claude context is enabled, in which case it opens the same review first. It returns the rewrite to the same field. This action never attaches a screenshot.
 
 The app passes selected text to PromptCast and receives the result through a dedicated Services pasteboard. Services works without Accessibility permission and has a 165-second limit including time to choose an action. If an app has its own context menu without Services, use the PromptCast keyboard shortcut.
 
@@ -127,8 +167,8 @@ Click the cat icon in the menu bar and choose **Change Shortcut…**, or click t
 ## What runs
 
 - **Codex** uses your CLI’s configured model and requests high reasoning effort for prompts and skills. It loads local CLI writing instructions and personal guidance from AGENTS.override.md or AGENTS.md in the Codex home if present. It does not import desktop conversations, memories or unrelated chats.
-- **Skills** come from the CLI’s enabled personal, project and plugin entries. The personal text-refinement skill is pinned first. Plugin labels identify their source. Hover over an action to inspect its path. PromptCast checks the chosen file against a fresh inventory and includes the full SKILL.md. Either action can request additional enabled instructions by ID. These are text-only skills. Scripts, plugin actions and additional skill reference files are not executed or loaded.
-- **Claude** uses Claude Code in safe mode with tools, MCP, slash commands and session persistence disabled. It accepts typed prompts, explicitly selected local skills from ~/.claude/skills and ~/.agents/skills, and optional screen images. Codex-specific guidance, on-demand skill loading, connected apps and folder access are unavailable in this mode. The saved Codex folder is retained when switching back.
+- **Codex skills** come from the CLI’s enabled personal, project and plugin entries. The personal text-refinement skill is pinned first. Plugin labels identify their source. Hover over an action to inspect its path. PromptCast checks the chosen file against a fresh inventory and includes the full SKILL.md. Either action can request additional enabled instructions by ID. These are text-only skills. Scripts, plugin actions and additional skill reference files are not executed or loaded.
+- **Claude** uses Claude Code in safe mode with tools, MCP, slash commands and session persistence disabled. PromptCast sends your prompt or selected text, the full text of one confirmed SKILL.md if chosen, any checked context snapshots and an optional screen image. Claude receives no skill inventory, absolute project root or search results you left unchecked from discovery. PromptCast fetches approved links before starting Claude. The Claude writer cannot fetch other content, run scripts or read Codex guidance or folders. The saved Codex folder is retained when switching back.
 - Every request uses a private temporary directory and standard input. PromptCast stores no draft history. The selected CLI and account policies still apply. Clipboard managers can retain copied text. The encoded request including an explicit skill is limited to 256 KB. A writing request has a 120-second timeout.
 
 ## Optional starter skill
@@ -139,7 +179,7 @@ If you want a sample writing skill, run `./Tools/install-example.sh` separately.
 
 The default tests run offline. The optional live suite uses your signed-in Codex account and expects an enabled `text-refinement` skill that behaves like the starter. It sends synthetic text, a generated image and sample folder content, along with applicable CLI guidance and skill information. It can use your provider quota. Quit PromptCast before replacing it.
 
-The app targets macOS 14 and later. The release review used macOS 27.0.1 and Swift 6.2.3 on Apple silicon. Live Codex checks used CLI 0.177.4. Claude Code 2.1.220 was checked for command availability with simulated response tests. Live Claude and Slack access were not verified. The Codex integration uses the experimental app-server interface, so CLI compatibility may vary.
+The app targets macOS 14 and later. The release review used macOS 27.0.1 and Swift 6.2.3 on Apple silicon. Live Codex checks used CLI 0.177.4. Claude Code 2.1.220 was checked for command availability with simulated response tests. A Claude Desktop login alone does not establish Claude Code access. A public GitHub pull request was fetched through gh and held for review. Live Claude responses, Slack reads and Google Docs reads remain unverified. The Codex integration uses the experimental app-server interface, so CLI compatibility may vary.
 
 ```sh
 ./test.sh

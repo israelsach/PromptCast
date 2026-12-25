@@ -13,6 +13,23 @@ final class ServiceSettings: ObservableObject {
     @Published var useApps = UserDefaults.standard.bool(forKey:"PromptCastUseApps") {
         didSet { UserDefaults.standard.set(useApps,forKey:"PromptCastUseApps") }
     }
+    @Published var claudeFolderPath = UserDefaults.standard.string(forKey:ClaudeScope.folderKey) ?? "" {
+        didSet { UserDefaults.standard.set(claudeFolderPath,forKey:ClaudeScope.folderKey) }
+    }
+    @Published var claudeGuidance = UserDefaults.standard.bool(forKey:ClaudeScope.guidanceKey) {
+        didSet { UserDefaults.standard.set(claudeGuidance,forKey:ClaudeScope.guidanceKey) }
+    }
+    @Published var claudeApps = ClaudeAppAccess(defaults:.standard) {
+        didSet { claudeApps.save(to:.standard) }
+    }
+    @Published private(set) var installedClients = ClaudeApp.installed
+    func claudeScope(for text: String, includeSlack: Bool) -> ClaudeScope? {
+        guard provider == .claude else { return nil }
+        var allowed = claudeApps.effective
+        if !includeSlack { allowed.remove(.slack) }
+        return ClaudeScope(folderPath:claudeFolderPath,personal:claudeGuidance,
+                           links:ClaudeAppLink.inPrompt(text,allowed:allowed))
+    }
     var effective: Set<String> { provider == .codex && useApps ? approved : [] }
     var appHint: String {
         if approved.isEmpty {
@@ -27,6 +44,7 @@ final class ServiceSettings: ObservableObject {
             ? "Codex can read only checked apps. Turn off the switch to pause access and keep your choices."
             : "Access is paused. Turn on the switch to use your checked apps again."
     }
+    // Only Codex uses the folder for skill discovery. Claude reviews files locally.
     var folder: URL? {
         let path = UserDefaults.standard.string(forKey:ContextOptions.folderKey) ?? ""
         return provider == .codex && !path.isEmpty ? URL(fileURLWithPath:path,isDirectory:true) : nil
@@ -36,6 +54,7 @@ final class ServiceSettings: ObservableObject {
         guard status[value] == "Signed in", value != provider else { return }
         UserDefaults.standard.set(value.rawValue,forKey:Provider.key)
         provider = value
+        if value == .codex { refresh() }
         lastRun = ""
         message = ""
     }
@@ -54,6 +73,8 @@ final class ServiceSettings: ObservableObject {
     }
     func refresh() {
         guard !loading else { return }
+        installedClients = ClaudeApp.installed
+        let discoverCodex = provider == .codex
         loading = true
         message = ""
         DispatchQueue.global(qos:.userInitiated).async {
@@ -62,11 +83,11 @@ final class ServiceSettings: ObservableObject {
                 do { states[p] = try p.signedIn() ? "Signed in" : "Sign in required" }
                 catch { states[p] = "CLI not found" }
             }
-            let result = states[.codex] == "Signed in" ? try? ContextServer.discover(apps:true).services : nil
+            let result = discoverCodex && states[.codex] == "Signed in" ? try? ContextServer.discover(apps:true).services : nil
             let finalStates = states
             RunLoop.main.perform(inModes:[.default,.modalPanel]) {
                 self.status = finalStates
-                self.available = result ?? []
+                if discoverCodex { self.available = result ?? [] }
                 self.loading = false
             }
         }
@@ -86,6 +107,18 @@ final class ServiceSettings: ObservableObject {
         } catch { message = error.localizedDescription }
     }
     func record(_ run: CodexRun) {
+        if run.activity.provider == .claude {
+            let skill = run.usedSkills.first?.deletingLastPathComponent().lastPathComponent
+            let origin = run.claudeSkillSource.map { " · " + $0 } ?? ""
+            lastRun = skill.map { "Last Claude request included " + $0 + "/SKILL.md" + origin }
+                ?? "Last Claude request included no skill."
+            lastRun += run.usedServices.isEmpty ? "\nNo app excerpts shared." :
+                "\nShared with Claude · " + run.usedServices.sorted().joined(separator:", ")
+            if !run.claudeSourceLabels.isEmpty {
+                lastRun += "\nSources · " + run.claudeSourceLabels.joined(separator:", ")
+            }
+            return
+        }
         let reads = run.usedServices.compactMap { AppCatalog.supported[$0] }.sorted()
         lastRun = !run.contextNotice.isEmpty ? run.contextNotice : reads.isEmpty ? "Last request used no connected apps." : "Last request used " + reads.joined(separator:", ") + "."
     }
@@ -121,7 +154,7 @@ struct ServicePanel: View {
                         }
                     }
                 }
-                Text("The selected service receives your input and chosen skill. Sign-in runs through its own CLI in Terminal.")
+                Text("Sign in through the service’s CLI in Terminal. Claude requires Claude Code access. A Desktop login alone may be insufficient.")
                     .font(.caption).foregroundStyle(Ink.secondary)
                 Rule()
             }
@@ -158,8 +191,7 @@ struct ServicePanel: View {
                 Text("Connect more apps in ChatGPT settings, then refresh. Unavailable apps are skipped.")
                     .font(.caption).foregroundStyle(Ink.secondary)
             } else {
-                Text("Claude uses Claude Code and local writing skills. Codex apps, preferences and folder access stay separate. Full screen is optional.")
-                    .font(.callout).foregroundStyle(Ink.secondary)
+                ClaudeAppSettings()
             }
             if !settings.message.isEmpty { Text(settings.message).foregroundStyle(Ink.coral).font(.caption) }
             if !settings.lastRun.isEmpty { Text(settings.lastRun).foregroundStyle(Ink.secondary).font(.caption) }
@@ -181,5 +213,40 @@ struct ProviderButton: View {
             }.font(.system(size:12,weight:.medium))
         }.buttonStyle(QuietButton()).accessibilityLabel("AI Service & Apps, " + settings.provider.rawValue)
             .popover(isPresented:$open) { ServicePanel { open = false } }
+    }
+}
+
+struct ClaudeAppSettings: View {
+    @ObservedObject var settings = ServiceSettings.shared
+
+    var body: some View {
+        let clients = settings.installedClients
+        let approved = settings.claudeApps.approved
+        HStack {
+            Toggle("Use approved apps",isOn:$settings.claudeApps.enabled)
+                .toggleStyle(.switch).controlSize(.small).fixedSize()
+            Spacer()
+            Button("Select All") { settings.claudeApps.allow(clients,true,installed:clients) }
+                .disabled(clients.isEmpty || (clients.isSubset(of:approved) && settings.claudeApps.enabled))
+            Button("Deselect All") { settings.claudeApps.allow(approved,false,installed:clients) }
+                .disabled(approved.isEmpty)
+        }.font(.system(size:12)).buttonStyle(.plain)
+        Text("Use each app’s command-line sign-in. These approvals are separate from Claude Desktop and Codex. Choose Fetch to read a link, then check the excerpt to share it.")
+            .font(.caption).foregroundStyle(Ink.secondary)
+        ForEach(ClaudeApp.allCases,id:\.self) { app in
+            let installed = clients.contains(app)
+            HStack {
+                Toggle(app.name,isOn:Binding(get:{ approved.contains(app) },set:{
+                    settings.claudeApps.allow([app],$0,installed:clients)
+                })).toggleStyle(.checkbox).disabled(!installed && !approved.contains(app))
+                Spacer()
+                Text(installed ? app.command + " installed" : "Needs " + app.command)
+                    .font(.caption).foregroundStyle(installed ? Ink.secondary : Ink.faint)
+                Link("Setup",destination:app.setup).font(.caption).foregroundStyle(Ink.accent)
+                    .accessibilityLabel("Open " + app.name + " CLI setup instructions")
+            }
+        }
+        Text("Only linked issues, pull requests, Slack messages and Google Docs. Access is checked on Fetch. Switch off to pause without losing your choices.")
+            .font(.caption).foregroundStyle(Ink.secondary)
     }
 }

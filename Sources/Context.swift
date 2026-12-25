@@ -7,6 +7,8 @@ struct ContextOptions {
     var folder: URL?
     var provider: Provider = .codex
     var approved = Set<String>()
+    var claudeSources = [ClaudeSource]()
+    var claudeApps = Set<ClaudeApp>()
     var enabled: Bool { apps || folder != nil }
     var allowed: Set<String> { provider == .codex && apps ? approved : [] }
 }

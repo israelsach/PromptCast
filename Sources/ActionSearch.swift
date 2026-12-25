@@ -11,6 +11,7 @@ enum Commands {
 
     static func sourceLabel(_ id: String, among skills: [Skill] = []) -> String {
         if id == Transform.asPrompt { return "Prompt" }
+        if let source = skills.first(where:{ $0.id == id })?.claudeSource { return source }
         let parts = id.components(separatedBy:" · ")
         guard parts.count > 1 else { return "Personal" }
         let source = parts.dropFirst().joined(separator:" · ")
@@ -39,7 +40,7 @@ enum Commands {
         if terms.isEmpty { return ordered }
         return ordered.filter { id in
             let aliases = id == Transform.asPrompt ? " use selection as prompt" : ""
-            let haystack = (id + " " + title(id) + " " + sourceLabel(id) + aliases).lowercased()
+            let haystack = (id + " " + title(id) + " " + sourceLabel(id,among:skills) + aliases).lowercased()
             return terms.allSatisfy { haystack.contains($0) }
         }
     }
@@ -55,12 +56,13 @@ enum Commands {
 final class SkillLoader {
     enum Phase { case loading, ready, failed }
     typealias Lookup = (Provider, URL?, CodexRun) throws -> [Skill]
+    private(set) var notice = ""
     private var pending: CodexRun?
     private let lookup: Lookup
     private var context: (Provider,URL?)?
 
     init(lookup: @escaping Lookup = { provider, folder, task in
-        if provider == .claude { return Skill.claudeSkills() }
+        if provider == .claude { return try ClaudeSkills.discover(run:task) }
         return try ContextServer.discover(folder:folder, run:task).skills
     }) { self.lookup = lookup }
 
@@ -72,6 +74,7 @@ final class SkillLoader {
         pending?.cancel()
         pending = nil
         context = nil
+        notice = ""
     }
 
     func load(_ provider: Provider, _ folder: URL?, completion: @escaping (Result<[Skill],Error>) -> Void) {
@@ -84,6 +87,7 @@ final class SkillLoader {
             RunLoop.main.perform(inModes:[.default,.modalPanel]) { [weak self] in
                 guard let self, self.pending === task else { return }
                 self.pending = nil
+                self.notice = task.contextNotice
                 completion(outcome)
             }
         }

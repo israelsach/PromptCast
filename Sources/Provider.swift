@@ -78,6 +78,7 @@ enum Provider: String, CaseIterable {
     func signedIn() throws -> Bool {
         let process = Process(), pipe = Pipe()
         process.executableURL = try executable()
+        if self == .claude { process.environment = ClaudeAppClient.claudeEnvironment(ProcessInfo.processInfo.environment) }
         process.arguments = self == .codex ? ["login","status"] : ["auth","status","--json"]
         process.standardInput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
@@ -142,6 +143,7 @@ enum ClaudeWriter {
         let task = Process(), input = Pipe(), output = Pipe()
         task.executableURL = try Provider.claude.executable()
         task.arguments = arguments
+        task.environment = ClaudeAppClient.claudeEnvironment(ProcessInfo.processInfo.environment)
         task.currentDirectoryURL = directory
         task.standardInput = input
         task.standardOutput = output
@@ -191,7 +193,7 @@ struct WritingProfile {
     }
 
     func validate(_ transform: Transform) throws {
-        if case let .apply(selected, _) = transform, selected.managed {
+        if let selected = transform.selectedSkill, selected.managed {
             guard let current = try? skill(selected.id), current.file == selected.file else {
                 throw DraftError("This skill changed or was disabled. Reopen the picker to choose again.")
             }

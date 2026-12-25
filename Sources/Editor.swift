@@ -3,11 +3,20 @@ import AppKit
 
 final class Editor: ObservableObject {
     @Published var skills = [Skill]()
-    @Published var mode = ""
+    @Published var mode = "" {
+        didSet { if oldValue != mode { skillChoice = nil } }
+    }
+    @Published var review: ClaudeReview?
+    @Published var skillChoice: ClaudePrompt.Choice?
+    var needsSkillChoice: Bool {
+        ServiceSettings.shared.provider == .claude && mode == Transform.asPrompt &&
+            skillChoice == nil && ClaudePrompt(source,skills:skills) != nil
+    }
     @Published var phase = SkillLoader.Phase.loading
     private let loader = SkillLoader()
 
     func reload() {
+        review = nil
         let settings = ServiceSettings.shared
         phase = .loading
         mode = ""
@@ -18,12 +27,15 @@ final class Editor: ObservableObject {
             case .failure: self.phase = .failed
             case .success(let skills):
                 self.skills = skills
+                if !self.loader.notice.isEmpty { self.notice = self.loader.notice }
                 self.mode = SkillLoader.initialMode(skills,choice:self.mode)
                 self.phase = .ready
             }
         }
     }
-    @Published var source = ""
+    @Published var source = "" {
+        didSet { if oldValue != source { skillChoice = nil; review = nil } }
+    }
     @Published var result: String?
     @Published var notice = ""
     var showProgress: (Bool) -> Void = { _ in }
@@ -45,7 +57,7 @@ final class Editor: ObservableObject {
     var activity: WorkActivity? { job?.activity }
 
     var canRun: Bool {
-        !busy && !source.trimmed.isEmpty && !mode.isEmpty
+        !busy && !source.trimmed.isEmpty && !mode.isEmpty && !needsSkillChoice
     }
     func start(_ selection: Selection?) {
         reset()
@@ -57,6 +69,7 @@ final class Editor: ObservableObject {
         revision = UUID()
     }
     func reset() {
+        review = nil
         loader.cancel()
         cancel()
         source = ""
@@ -87,13 +100,31 @@ final class Editor: ObservableObject {
         guard loader.matches(ServiceSettings.shared.provider,ServiceSettings.shared.folder) else { reload(); return }
         let input: Transform
         do {
-            input = try Transform.selection(source, mode: mode, skills: skills)
+            input = try Transform.selection(source, mode: mode, skills: skills,
+                                            provider:ServiceSettings.shared.provider,choice:skillChoice)
         } catch { notice = error.localizedDescription; return }
+        if let scope = ServiceSettings.shared.claudeScope(for:source,includeSlack:includeSlack) {
+            review = ClaudeReview(scope:scope,input:input)
+            return
+        }
+        send(input,sources:[])
+    }
+
+    @MainActor func approve(_ sources: [ClaudeSource]) {
+        guard let pending = review, !busy, pending.scope == ServiceSettings.shared.claudeScope(for:source,includeSlack:includeSlack) else {
+            review = nil
+            return
+        }
+        review = nil
+        send(pending.input,sources:sources)
+    }
+
+    @MainActor private func send(_ input: Transform, sources: [ClaudeSource]) {
         let run = CodexRun()
         notice = ""
         job = run
         busy = true
-        run.start(input, includeScreen: includeScreen, includeSlack: includeSlack, options: .selected()) { [weak self] reply in
+        run.start(input, includeScreen: includeScreen, includeSlack: includeSlack, options: .selected(sources)) { [weak self] reply in
             guard let self, self.job === run else { return }
             self.job = nil
             self.busy = false
@@ -128,6 +159,7 @@ struct EditorView: View {
     private var isPrompt: Bool { editor.mode == Transform.asPrompt }
     private var preview: Bool { editor.result != nil }
     private var buttonTitle: String {
+        if settings.claudeScope(for:editor.source,includeSlack:editor.includeSlack) != nil { return "Review context" }
         if isPrompt { return settings.provider.ask }
         return editor.mode == "text-refinement" ? "Refine" : "Apply skill"
     }
@@ -142,7 +174,7 @@ struct EditorView: View {
     var body: some View {
         VStack(spacing:0) {
             HStack {
-                ProviderButton().disabled(editor.busy || preview)
+                ProviderButton().disabled(editor.busy || preview || editor.review != nil)
                 Spacer()
                 Button(action:editor.changeShortcut) {
                     HStack(spacing:7) {
@@ -154,7 +186,10 @@ struct EditorView: View {
             }.padding(.leading,headerInset).padding(.trailing,14).frame(height:42)
                 .overlay(Text("PromptCast").font(.system(size:13,weight:.semibold)).foregroundStyle(Ink.secondary))
             Rule()
-            if browsing {
+            if let review = editor.review {
+                ClaudeReviewView(review:review,screen:editor.includeScreen,compact:false,
+                                 back:{ editor.review = nil },approve:editor.approve)
+            } else if browsing {
                 browser
             } else {
                 heading
@@ -162,7 +197,8 @@ struct EditorView: View {
                 field
                 if !preview {
                     ContextControls(screen:$editor.includeScreen,slack:$editor.includeSlack,
-                                    text:editor.source,mode:editor.mode).disabled(editor.busy)
+                                    choice:$editor.skillChoice, text:editor.source,mode:editor.mode,
+                                    skills:editor.skills,phase:editor.phase).disabled(editor.busy)
                 }
                 if !editor.notice.isEmpty {
                     AlertLine(text:editor.notice)
@@ -178,6 +214,7 @@ struct EditorView: View {
             editor.reload()
             browsing = false
         }
+        .onChange(of:settings.claudeScope(for:editor.source,includeSlack:editor.includeSlack)) { editor.review = nil }
         .onChange(of:folderPath) {
             editor.reload()
             browsing = false
