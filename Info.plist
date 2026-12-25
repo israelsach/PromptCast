@@ -17,7 +17,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>2.2</string>
 	<key>CFBundleVersion</key>
-	<string>18</string>
+	<string>19</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
 	<key>LSUIElement</key>
@@ -44,6 +44,8 @@
 			<dict/>
 			<key>NSReturnTypes</key>
 			<array>
+				<string>public.html</string>
+				<string>public.rtf</string>
 				<string>public.utf8-plain-text</string>
 				<string>NSStringPboardType</string>
 			</array>
@@ -71,6 +73,8 @@
 			<dict/>
 			<key>NSReturnTypes</key>
 			<array>
+				<string>public.html</string>
+				<string>public.rtf</string>
 				<string>public.utf8-plain-text</string>
 				<string>NSStringPboardType</string>
 			</array>

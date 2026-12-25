@@ -12,6 +12,7 @@ body{font:18px system-ui;max-width:680px;margin:10vh auto;color:#132331;backgrou
 <div id="draft" contenteditable="true" role="textbox" aria-label="Draft" aria-multiline="true" spellcheck="false">Before | hey can u share the noets? | After</div>
 <button id="select">Select middle sentence</button>
 <button id="link">Select a linked prompt</button>
+<button id="epic">Select epic</button>
 <button id="reset">Reset</button>
 <label><input type="checkbox" id="block"> Reject edits</label>
 <p>Saved draft</p>
@@ -21,7 +22,15 @@ body{font:18px system-ui;max-width:680px;margin:10vh auto;color:#132331;backgrou
 <script>
 let draft = document.querySelector('#draft'), saved=document.querySelector('#saved'), report=document.querySelector('#events');
 let initial=draft.textContent, pastes=0, changes=0;
-function render(){ report.textContent='Paste events '+pastes+' · Accepted changes '+changes; }
+function render(){
+  const link=draft.querySelector('a');
+  report.textContent='Paste events '+pastes+' · Accepted changes '+changes+(link?' · Destination '+link.href:'');
+}
+document.querySelector('#epic').onclick=()=>{
+  draft.innerHTML='pls reveiw the <a href="https://issues.example.com/browse/DEMO-123?view=one&amp;tab=two#detail">Delivery epic</a> by friday';
+  saved.textContent=draft.textContent;pastes=changes=0;render();draft.focus();
+  window.getSelection().selectAllChildren(draft);
+};
 document.querySelector('#link').onclick=()=>{
   draft.innerHTML='Before | Return only the URL of <a href="https://sample.slack.com/archives/C123/p1234567890123456">the conversation</a> | After';
   saved.textContent=draft.textContent;pastes=changes=0;render();draft.focus();

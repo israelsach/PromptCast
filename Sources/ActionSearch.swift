@@ -46,7 +46,51 @@ enum Commands {
 
     static func step(_ mode: String, by delta: Int, in rows: [String]) -> String? {
         guard !rows.isEmpty else { return nil }
-        let index = rows.firstIndex(of: mode) ?? 0
+        guard let index = rows.firstIndex(of: mode) else { return delta < 0 ? rows.last : rows.first }
         return rows[(index + delta + rows.count) % rows.count]
+    }
+}
+
+// Owned by a single editor or picker. No skill inventory survives a context change.
+final class SkillLoader {
+    enum Phase { case loading, ready, failed }
+    typealias Lookup = (Provider, URL?, CodexRun) throws -> [Skill]
+    private var pending: CodexRun?
+    private let lookup: Lookup
+    private var context: (Provider,URL?)?
+
+    init(lookup: @escaping Lookup = { provider, folder, task in
+        if provider == .claude { return Skill.claudeSkills() }
+        return try ContextServer.discover(folder:folder, run:task).skills
+    }) { self.lookup = lookup }
+
+    func matches(_ provider: Provider, _ folder: URL?) -> Bool {
+        context?.0 == provider && context?.1 == folder
+    }
+
+    func cancel() {
+        pending?.cancel()
+        pending = nil
+        context = nil
+    }
+
+    func load(_ provider: Provider, _ folder: URL?, completion: @escaping (Result<[Skill],Error>) -> Void) {
+        cancel()
+        context = (provider,folder)
+        let task = CodexRun(), lookup = self.lookup
+        pending = task
+        DispatchQueue.global(qos:.userInitiated).async { [weak self] in
+            let outcome = Result { try lookup(provider,folder,task) }
+            RunLoop.main.perform(inModes:[.default,.modalPanel]) { [weak self] in
+                guard let self, self.pending === task else { return }
+                self.pending = nil
+                completion(outcome)
+            }
+        }
+    }
+
+    static func initialMode(_ skills: [Skill], choice: String) -> String {
+        if choice == Transform.asPrompt || skills.contains(where:{ $0.id == choice }) { return choice }
+        return skills.contains(where:{ $0.id == "text-refinement" }) ? "text-refinement" : Transform.asPrompt
     }
 }

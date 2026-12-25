@@ -1,6 +1,39 @@
 import SwiftUI
 import AppKit
 
+// A slow accessibility or Copy response must not look like a missed shortcut.
+// This panel never takes the source field's keyboard or mouse focus.
+final class CaptureStatus: NSPanel {
+    init() {
+        super.init(contentRect:NSRect(x:0,y:0,width:174,height:34),
+                   styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+        isOpaque = false
+        backgroundColor = .clear
+        ignoresMouseEvents = true
+        hidesOnDeactivate = false
+        animationBehavior = .none
+        collectionBehavior = [.moveToActiveSpace,.fullScreenAuxiliary]
+        level = .floating
+        let label = NSTextField(labelWithString:"Reading selection…")
+        label.font = .systemFont(ofSize:13,weight:.medium)
+        label.textColor = .white
+        label.alignment = .center
+        label.frame = NSRect(x:0,y:9,width:174,height:17)
+        contentView?.wantsLayer = true
+        contentView?.layer?.backgroundColor = NSColor(white:0.13,alpha:0.97).cgColor
+        contentView?.layer?.cornerRadius = 12
+        contentView?.addSubview(label)
+    }
+
+    func show(at point: CGPoint) {
+        guard let screen = NSScreen.screens.first(where:{ $0.frame.contains(point) }) ?? NSScreen.main else { return }
+        let placement = Placement(anchor:CGRect(origin:point,size:.zero),visible:screen.visibleFrame)
+        setFrameOrigin(placement.origin(for:frame.size,gap:32))
+        orderFrontRegardless()
+        displayIfNeeded()
+    }
+}
+
 // This window can take keyboard focus without activating PromptCast and moving the
 // insertion point away from the source app.
 private final class ActionPanel: NSPanel {
@@ -10,11 +43,20 @@ private final class ActionPanel: NSPanel {
 final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     let text: String
     let origin: Selection?
+    let references: [Links.Link]
+    @Published var needsReview = false
     @Published var skills: [Skill]
-    @Published var mode = Transform.asPrompt
+    @Published var mode = ""
+    @Published var phase = SkillLoader.Phase.loading
+    private let loader: SkillLoader
+    private var immediate = false
     private(set) var activity = WorkActivity()
     @Published var busy = false {
-        didSet { panel?.hasShadow = !busy }
+        didSet {
+            guard let panel, oldValue != busy else { return }
+            panel.hasShadow = !busy
+            reposition()
+        }
     }
     @Published var warning = ""
     @Published var failedResult: String?
@@ -27,14 +69,46 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     private var serviceReply: String?
     var onFinish: () -> Void = {}
 
-    init(text: String, origin: Selection?) {
+    init(text: String, origin: Selection?, references: [Links.Link] = [], loader: SkillLoader = SkillLoader(), placement: Placement? = nil) {
         self.text = text
         self.origin = origin
+        self.references = origin?.references ?? references
         // Save the trigger before discovery or interacting with the picker moves the pointer.
-        placement = Placement.near(origin)
-        skills = Skill.discover(provider:Provider.current, folder:ServiceSettings.shared.folder)
+        self.placement = placement ?? Placement.near(origin)
+        self.loader = loader
+        skills = []
         super.init()
-        mode = skills.contains(where: { $0.id == "text-refinement" }) ? "text-refinement" : Transform.asPrompt
+    }
+
+    func reload() {
+        immediate = false
+        let settings = ServiceSettings.shared
+        skills = []
+        phase = .loading
+        mode = ""
+        warning = ""
+        loader.load(settings.provider,settings.folder) { [weak self] outcome in
+            guard let self, self.panel != nil,
+                  self.loader.matches(settings.provider,settings.folder) else { return }
+            switch outcome {
+            case .failure:
+                self.phase = .failed
+            case .success(let skills):
+                self.skills = skills
+                let automatic = self.immediate && self.mode.isEmpty
+                self.immediate = false
+                self.mode = SkillLoader.initialMode(skills,choice:self.mode)
+                self.phase = .ready
+                if automatic, !self.busy {
+                    guard self.mode == "text-refinement" else {
+                        self.mode = ""
+                        self.warning = "Text Refinement is missing. Choose an action or cancel."
+                        return
+                    }
+                    MainActor.assumeIsolated { self.submit() }
+                }
+            }
+        }
     }
 
     func show() {
@@ -42,6 +116,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
         if origin != nil { mask.insert(.nonactivatingPanel) }
         panel = ActionPanel(contentRect: .zero, styleMask: mask, backing: .buffered, defer: false)
         panel.stylePromptCastWindow()
+        panel.animationBehavior = .none
         panel.title = "PromptCast Selection"
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
@@ -58,24 +133,24 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
         reposition()
         if origin == nil { NSApp.activate() }
         raise()
+        reload()
     }
 
     private func reposition() {
         guard let panel, let placement else { return }
+        // Wait for the hosting view to finish shrinking before moving the pet.
+        if busy && panel.frame.size != Placement.petSize { return }
         let point = busy ? placement.petOrigin() : placement.origin(for:panel.frame.size)
         if panel.frame.origin != point { panel.setFrameOrigin(point) }
     }
 
     func windowDidResize(_ notification: Notification) { reposition() }
 
-    func raise() { panel?.makeKeyAndOrderFront(nil) }
+    func raise() { if !busy { panel?.makeKeyAndOrderFront(nil) } }
 
     @MainActor func runService(refineImmediately: Bool) -> String? {
         show()
-        if refineImmediately {
-            mode = "text-refinement"
-            submit()
-        }
+        immediate = refineImmediately
         let expiry = Timer(timeInterval: 165, target: self, selector: #selector(expireService(_:)), userInfo: nil, repeats: false)
         RunLoop.main.add(expiry, forMode: .modalPanel)
         defer { expiry.invalidate() }
@@ -92,6 +167,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
 
     func finish() {
         guard panel != nil else { return }
+        loader.cancel()
         insertion?.cancel()
         insertion = nil
         job?.cancel()
@@ -105,7 +181,10 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     @MainActor func submit() {
-        guard !busy else { return }
+        guard !busy, !mode.isEmpty else { return }
+        let settings = ServiceSettings.shared
+        guard loader.matches(settings.provider,settings.folder) else { reload(); return }
+        immediate = false
         let request: Transform
         do {
             request = try Transform.selection(text, mode: mode, skills: skills)
@@ -121,13 +200,31 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
             self.busy = false
             self.includeScreen = false
             switch answer {
-            case .success(let result): ServiceSettings.shared.record(current); self.apply(result)
+            case .success(let result):
+                ServiceSettings.shared.record(current)
+                self.receive(result,request:request,notice:current.contextNotice)
             case .failure(let error): self.warning = error.localizedDescription
             }
         }
     }
 
+    func receive(_ result: String, request: Transform, notice: String) {
+        let review = Links.review(request,result:result,notice:notice)
+        guard review.isEmpty else {
+            warning = review
+            needsReview = true
+            failedResult = result
+            return
+        }
+        apply(result)
+    }
+
+    func copyResult(_ text: String) -> Bool {
+        Links.write(text,to:.general,references:references)
+    }
+
     func apply(_ result: String) {
+        needsReview = false
         guard let origin else {
             serviceReply = result
             finish()
@@ -141,7 +238,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
             guard let self, !Task.isCancelled, self.panel != nil else { return }
             self.insertion = nil
             self.busy = false
-            if outcome.shouldDismiss(result: result, copy: copyText) {
+            if outcome.shouldDismiss(result:result,copy:self.copyResult) {
                 self.finish()
                 return
             }
@@ -171,13 +268,12 @@ private struct QuickView: View {
                 .onChange(of:settings.provider) {
                     action.includeScreen = false
                     action.includeSlack = true
-                    action.skills = Skill.discover(provider:settings.provider,folder:settings.folder)
-                    action.mode = Transform.asPrompt
+                    action.reload()
                     query = ""
                 }
                 .onChange(of:folderPath) {
-                    action.skills = Skill.discover(provider:settings.provider,folder:settings.folder)
-                    if !action.skills.contains(where:{ $0.id == action.mode }) { action.mode = Transform.asPrompt }
+                    action.reload()
+                    query = ""
                 }
         }
     }
@@ -191,7 +287,7 @@ private struct QuickView: View {
                 }.frame(height:135).padding(20)
             } else {
                 CommandList(mode:$action.mode,query:$query,rows:rows,skills:action.skills,source:action.origin?.app,
-                            selection:action.text,commit:action.submit,cancel:cancel)
+                            selection:action.text,commit:action.submit,cancel:cancel,phase:action.phase,retry:action.reload)
                 ContextControls(screen:$action.includeScreen,slack:$action.includeSlack,
                                 text:action.text,mode:action.mode)
             }
@@ -201,8 +297,8 @@ private struct QuickView: View {
                     CommandLabel(query.isEmpty || action.failedResult != nil ? "Cancel" : "Clear","esc")
                 }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
                 if let result = action.failedResult {
-                    Button("Copy result") { if copyText(result) { action.finish() } }.buttonStyle(QuietButton())
-                    Button("Retry replacement") { action.apply(result) }.buttonStyle(LaunchButton())
+                    Button("Copy result") { if action.copyResult(result) { action.finish() } }.buttonStyle(QuietButton())
+                    Button(action.needsReview ? "Replace anyway" : "Retry replacement") { action.apply(result) }.buttonStyle(LaunchButton())
                 } else {
                     Button(action:action.submit) { CommandLabel("Run & Replace","↩") }
                         .keyboardShortcut(.defaultAction).buttonStyle(LaunchButton())

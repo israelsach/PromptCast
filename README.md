@@ -37,7 +37,9 @@ If you want a sample writing skill, run `./Tools/install-example.sh` separately.
 
 PromptCast places the picker near your selected words. It uses the pointer when the source app can't report the selection's location. The picker tries below the selection, then above or beside it to stay on the visible display. Scroll the preview to read longer selections and links.
 
-While the service works, a typing cat floats without a panel background near the selected text, the original pointer position or the editor’s action button. The label shows the provider, elapsed seconds and current activity. It can show loading skills, connecting, checking apps, thinking or writing when those events are available. During quieter periods it shows **Working**. It never displays reasoning text, partial drafts or tool arguments. Click **×** or press **Esc** while the pet has focus to stop. The editor returns to its previous size when the request ends. The animation respects the macOS Reduce Motion setting.
+You can search while skills load. If discovery fails, choose **Retry** or explicitly select the prompt action. Pressing Return alone won’t turn the draft into a question after a failed lookup. With a successfully loaded but empty skill list, the prompt action is the default.
+
+While the service works, a typing cat floats without a panel background outside the text field when space permits, near the selection or by the editor’s action button. If only a pointer position is available, the cat moves to the opposite edge of the display. The label shows the provider, elapsed seconds and current activity. It can show loading skills, connecting, checking apps, thinking or writing when those events are available. During quieter periods it shows **Working**. It never displays reasoning text, partial drafts or tool arguments. Click **×** or press **Esc** while the pet has focus to stop. The editor returns to its previous size when the request ends. The animation respects the macOS Reduce Motion setting.
 
 ## Connected apps and folder context
 
@@ -66,13 +68,15 @@ The app passes selected text to PromptCast and receives the result through a ded
 
 PromptCast passes HTTP and HTTPS destinations alongside the displayed link text. Check the preview for the URL before you run. PromptCast uses macOS link attributes and, in Slack, can issue Copy to recover a message link from the selected text. This can update the clipboard even if you cancel. Services and **Use clipboard** also accept rich text and HTML. When the source provides only a label, PromptCast cannot infer its URL.
 
+PromptCast offers rich text with clickable links and a plain version with the full URLs. The receiving app chooses the format. For a skill that changes, removes or repeats a detected URL, the picker shows the result first. Choose **Replace anyway** for an intentional change, copy the result or cancel. Preserving links requires no app connection or page fetch.
+
 ### Ask about a linked Slack message
 
 Approve Slack in **AI Service & Apps…** if it is available. Include a Slack message link in your selection and choose a skill or the prompt action. The **Slack link** control applies to both. Uncheck it to exclude Slack reads for this request. Other approved apps remain available.
 
 PromptCast recognizes up to five distinct HTTPS message links of the form https://workspace.slack.com/archives/CHANNEL/pTIMESTAMP, including replies with a thread_ts query. It uses the signed-in Codex app server’s read-only Slack thread tool and passes only the matching message text and reference to the writing step. General Slack search is disabled. Only messages matching a selected link are included.
 
-When a link cannot be read, PromptCast continues with available context. Review the result before using it. You can supply relevant text manually if needed.
+When a requested Slack message cannot be read, PromptCast continues with available context and asks you to review the result before replacement. Review the result before using it. You can supply relevant text manually if needed.
 
 ## Including a screenshot
 
@@ -86,10 +90,10 @@ To draft a reply using a visible conversation, select a question such as “What
 
 ## Replacing a selection
 
-1. In the cat menu choose **Enable Selection Access…**. Turn on PromptCast in **System Settings → Privacy & Security → Device Control and Data Access** (called **Accessibility** on some macOS versions). If macOS still shows an old build after an update, remove the old entry and add the app in your home Applications folder again.
+1. In the cat menu choose **Enable Selection Access…**. Turn on PromptCast in **System Settings → Privacy & Security → Device Control and Data Access** (called **Accessibility** on some macOS versions). If macOS offers app-specific access, choose only the editors you use. Some upgrades show earlier grants under **System & App Protection Override**. Check the entry for the installed copy in your home Applications folder. Choose **Recheck Selection Access…** in the cat menu, then test a disposable selection in each editor. This check reports general access, not each editor’s permissions. Screen recording is separate and optional.
 2. In a chat composer or another editable field, select the words to replace. Press your PromptCast shortcut (**Control–Option–Space** by default) or use **Use Selected Text** in the menu bar. The action picker shows a scrollable preview of your selection. A minimized draft stays separate.
 3. Type to filter actions, then use **↑** or **↓** to highlight a skill such as **Text Refinement**. You can also click a row. Choose **Use selection as prompt** if the selected words themselves are an instruction like “Write a short birthday greeting for a colleague.”
-4. Click **Run & Replace** or press Return. Keep the original selection in place. The output replaces the selection without a second confirmation. Check your draft before sending it. PromptCast never presses Return in the chat. Esc clears a search, closes an unfiltered picker or stops a running request.
+4. Click **Run & Replace** or press Return. Keep the original selection in place. The output normally replaces the selection immediately. Review warnings about changed links or missing context before approving replacement. Check your draft before sending it. PromptCast never presses Return in the chat. Esc clears a search, closes an unfiltered picker or stops a running request.
 
 The shortcut checks the app, field, selected text and, when available, the window and range. PromptCast puts the result on the clipboard and invokes Paste so web editors receive a paste event. It never sends the message. It checks for the expected text twice before dismissing the result. If the selection changes or the edit cannot be confirmed, PromptCast automatically copies the result and closes. Check the field first. If the result is missing, use **⌘V** to paste it where you want it. PromptCast only shows the recovery window if the clipboard write also fails.
 

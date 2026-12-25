@@ -35,7 +35,10 @@ enum Links {
             guard span.location != NSNotFound, span.location >= offset else { continue }
             let end = NSMaxRange(span)
             output += input.substring(with: NSRange(location: offset, length: end - offset))
-            if !input.substring(with: span).contains(link.url) {
+            let suffix = " (\(link.url))" as NSString
+            let alreadyExpanded = end + suffix.length <= input.length &&
+                input.substring(with:NSRange(location:end,length:suffix.length)) == suffix as String
+            if !alreadyExpanded && !input.substring(with: span).contains(link.url) {
                 output += " (\(link.url))"
             }
             offset = end
@@ -89,7 +92,8 @@ enum Links {
                 }
                 guard node.pointee.type == XML_ELEMENT_NODE else { continue }
                 let tag = String(cString: node.pointee.name)
-                if ["style", "script", "head", "template"].contains(tag) { continue }
+                if ["style", "script", "head", "template"].contains(tag) || property(node,"hidden") != nil ||
+                    property(node,"aria-hidden") == "true" { continue }
                 if tag == "br" { visible.append("\n"); continue }
                 let start = visible.length
                 let count = links.count
@@ -112,7 +116,39 @@ enum Links {
         return (visible as String, links)
     }
 
-    static func read(_ board: NSPasteboard, matching selected: String? = nil) -> String? {
+    // Match the selected fragment as a whole before accepting a differently
+    // rendered chip. Never search the rest of the document for a similar title.
+    static func aligned(_ text: String, rich: String, links: [Link]) -> [Link] {
+        guard !links.isEmpty else { return [] }
+        if text.utf16.elementsEqual(rich.utf16) { return links }
+        let original = rich as NSString, plain = text as NSString
+        var a = 0, b = 0, mapped = [Link]()
+        func startsHere(_ piece: String) -> Bool {
+            let length = piece.utf16.count
+            return length <= plain.length - b &&
+                plain.compare(piece,options:.literal,range:NSRange(location:b,length:length)) == .orderedSame
+        }
+        for link in links {
+            guard let range = link.range, range.location >= a, NSMaxRange(range) <= original.length else { return [] }
+            let prefix = original.substring(with:NSRange(location:a,length:range.location-a))
+            guard startsHere(prefix) else { return [] }
+            b += prefix.utf16.count
+            let key = URL(string:link.url)?.lastPathComponent ?? ""
+            var choices = [link.label, link.url, "\u{fffc}"]
+            if key.range(of:#"^[A-Za-z][A-Za-z0-9_]*-[0-9]+$"#,options:.regularExpression) != nil {
+                choices.append(key)
+            }
+            guard let match = choices.first(where:{ !$0.isEmpty && startsHere($0) }),
+                  let item = Link(match,link.url,range:NSRange(location:b,length:match.utf16.count)) else { return [] }
+            mapped.append(item)
+            b += match.utf16.count
+            a = NSMaxRange(range)
+        }
+        return plain.substring(from:b).trimmed == original.substring(from:a).trimmed ? mapped : []
+    }
+
+    static func read(_ board: NSPasteboard, matching selected: String? = nil,
+                     report: ([Link]) -> Void = { _ in }) -> String? {
         let rtf = board.data(forType: .rtf).flatMap { data -> NSAttributedString? in
             guard data.count <= 4_000_000 else { return nil }
             return NSAttributedString(rtf: data, documentAttributes: nil)
@@ -120,37 +156,134 @@ enum Links {
         let fragment = board.data(forType: .html).flatMap(html)
         let plain = board.string(forType: .string) ?? rtf?.string ?? fragment?.text.trimmed
         guard let text = selected ?? plain, !text.trimmed.isEmpty else { return nil }
+        func expanded(_ links: [Link]) -> String {
+            report(links)
+            return expand(text,links:links)
+        }
         if let fragment {
-            var result = expand(text, links: fragment.links)
-            // Slack can use different names for a message in the chip and in
-            // the HTML anchor. Limit this fallback to the matching selection.
-            if plain == text {
-                for link in fragment.links where !result.contains(link.url) {
-                    guard let url = URL(string: link.url), url.host?.hasSuffix(".slack.com") == true,
-                          url.path.hasPrefix("/archives/") else { continue }
-                    result += " (\(link.url))"
-                }
+            let links = aligned(text,rich:fragment.text,links:fragment.links)
+            if !links.isEmpty { return expanded(links) }
+            // A chip may be the only HTML anchor, with surrounding prose
+            // provided only in the plain representation of this selection.
+            if plain == text, fragment.links.count == 1, let link = fragment.links.first,
+               fragment.text.trimmed == link.label.trimmed, let url = URL(string:link.url) {
+                let key = url.lastPathComponent
+                if key.range(of:#"^[A-Za-z][A-Za-z0-9_]*-[0-9]+$"#,options:.regularExpression) != nil,
+                   let range = text.range(of:"\\b" + NSRegularExpression.escapedPattern(for:key) + "\\b",options:.regularExpression),
+                   text.range(of:key,options:.backwards) == range,
+                   let chip = Link(key,link.url,range:NSRange(range,in:text)) { return expanded([chip]) }
+                if url.host?.hasSuffix(".slack.com") == true, url.path.hasPrefix("/archives/"),
+                   !text.contains(link.url), let chip = Link(text,link.url) { return expanded([chip]) }
             }
-            if result != text { return result }
         }
         if let rtf {
-            let result = expand(text, links: attributed(rtf))
-            if result != text { return result }
+            let links = aligned(text,rich:rtf.string,links:attributed(rtf))
+            if !links.isEmpty { return expanded(links) }
         }
-        // Slack may copy a permalink in place of the displayed chip label.
-        // Accept only the URL substitution, never unrelated clipboard prose.
         if selected != nil, let plain, plain != text, let range = plain.range(of: #"https?://[^\s<>]+"#, options: .regularExpression),
            let link = Link("", String(plain[range])) {
             let prefix = String(plain[..<range.lowerBound])
             let suffix = String(plain[range.upperBound...])
             if text.hasPrefix(prefix), text.hasSuffix(suffix), text.count > prefix.count + suffix.count,
                !text.contains(link.url) {
-                return String(text.dropLast(suffix.count)) + " (\(link.url))" + suffix
+                let name = String(text.dropFirst(prefix.count).dropLast(suffix.count))
+                if let chip = Link(name,link.url,range:NSRange(location:prefix.utf16.count,length:name.utf16.count)) {
+                    return expanded([chip])
+                }
             }
         }
-        if let raw = board.string(forType: .URL), let link = Link(text, raw) {
-            return expand(text, links: [link])
+        if plain == text, let raw = board.string(forType: .URL), let link = Link(text, raw) {
+            return expanded([link])
         }
         return text
+    }
+
+    private static let pattern = try! NSRegularExpression(pattern:#"(?i)https?://[^\s<>"\u0000-\u001F]+"#)
+
+    // Match exact URLs without interpreting the content or making network calls.
+    static func destinations(_ text: String) -> [Link] {
+        let value = text as NSString
+        var found = [Link]()
+        pattern.enumerateMatches(in:text,range:NSRange(location:0,length:value.length)) { match,_,stop in
+            guard let match else { return }
+            if found.count >= 256 { stop.pointee = true; return }
+            guard match.range.length <= 8194 else { return }
+            var token = value.substring(with:match.range)
+            var balance = token.reduce(0) { $0 + ($1 == "(" ? 1 : $1 == ")" ? -1 : 0) }
+            while let last = token.last {
+                if last == ")" && balance < 0 { balance += 1 }
+                else if !".,;:!?”’]}".contains(last) { break }
+                token.removeLast()
+            }
+            let span = NSRange(location:match.range.location,length:token.utf16.count)
+            if let link = Link(token,token,range:span) { found.append(link) }
+        }
+        return found
+    }
+
+    static func review(_ input: Transform, result: String, notice: String) -> String {
+        switch input {
+        case .prompt: return notice
+        case .apply(_,let source):
+            let originals = destinations(source).map(\.url)
+            let returned = destinations(result).map(\.url)
+            if !originals.isEmpty {
+                let counts = Dictionary(grouping:returned,by:{$0}).mapValues(\.count)
+                if Dictionary(grouping:originals,by:{$0}).contains(where:{ counts[$0.key] != $0.value.count }) {
+                    return "A link was removed, changed or repeated. Check the result before replacing."
+                }
+            }
+            return !notice.isEmpty && !SlackLink.inPrompt(source).isEmpty ? notice : ""
+        }
+    }
+
+    // Only collapse a verified title + destination pair in rich formats.
+    // The plain representation always includes the complete URL.
+    static func richText(_ text: String, references: [Link]) -> NSAttributedString {
+        let result = NSMutableAttributedString(string:text)
+        let input = text as NSString
+        for link in destinations(text).reversed() {
+            guard let span = link.range, let url = URL(string:link.url) else { continue }
+            var target = span
+            if NSMaxRange(span) < input.length, input.character(at:NSMaxRange(span)) == 41 {
+                for reference in references where reference.url == link.url && !reference.label.isEmpty {
+                    let prefix = reference.label + " ("
+                    let start = span.location - prefix.utf16.count
+                    guard start >= 0, input.substring(with:NSRange(location:start,length:prefix.utf16.count))
+                        .caseInsensitiveCompare(prefix) == .orderedSame else { continue }
+                    result.deleteCharacters(in:NSRange(location:span.location-2,length:span.length+3))
+                    target = NSRange(location:start,length:reference.label.utf16.count)
+                    break
+                }
+            }
+            result.addAttribute(.link,value:url,range:target)
+        }
+        return result
+    }
+
+    @discardableResult static func write(_ text: String, to board: NSPasteboard, references: [Link] = []) -> Bool {
+        let rich = richText(text,references:references)
+        let item = NSPasteboardItem()
+        let span = NSRange(location:0,length:rich.length)
+        if !attributed(rich).isEmpty {
+            if let data = try? rich.data(from:span,documentAttributes:[.documentType:NSAttributedString.DocumentType.rtf]) {
+                item.setData(data,forType:.rtf)
+            }
+            func escape(_ s: String) -> String {
+                s.replacingOccurrences(of:"&",with:"&amp;").replacingOccurrences(of:"<",with:"&lt;")
+                    .replacingOccurrences(of:">",with:"&gt;").replacingOccurrences(of:"\"",with:"&quot;")
+                    .replacingOccurrences(of:"\n",with:"<br>")
+            }
+            var html = "<meta charset=\"utf-8\"><!--StartFragment-->"
+            rich.enumerateAttribute(.link,in:span) { url,r,_ in
+                let piece = escape((rich.string as NSString).substring(with:r))
+                if let dest = url as? URL { html += "<a href=\"\(escape(dest.absoluteString))\">\(piece)</a>" }
+                else { html += piece }
+            }
+            item.setString(html+"<!--EndFragment-->",forType:.html)
+        }
+        guard item.setString(text,forType:.string) else { return false }
+        board.clearContents()
+        return board.writeObjects([item])
     }
 }

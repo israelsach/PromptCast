@@ -15,6 +15,7 @@ struct Selection {
     let range: CFRange?
     let window: AXUIElement?
     var linkedText: String?
+    var references: [Links.Link] = []
     var input: String { linkedText ?? text }
 
     private static func element(_ object: CFTypeRef?) -> AXUIElement? {
@@ -35,6 +36,7 @@ struct Selection {
         var range: CFRange?
         var selected = readAX(field, kAXSelectedTextAttribute) as? String
         var linkedText: String?
+        var references = [Links.Link]()
         if let raw = readAX(field, kAXSelectedTextRangeAttribute), CFGetTypeID(raw) == AXValueGetTypeID() {
             var value = CFRange()
             if AXValueGetValue(raw as! AXValue, .cfRange, &value), value.location >= 0, value.length >= 0 {
@@ -50,7 +52,8 @@ struct Selection {
                             return (url as? URL)?.absoluteString ?? (url as? String)
                         }
                         let base = selected.flatMap { $0.isEmpty ? nil : $0 } ?? rich.string
-                        let expanded = Links.expand(base, links: links)
+                        references = Links.aligned(base,rich:rich.string,links:links)
+                        let expanded = Links.expand(base,links:references)
                         if expanded != base { linkedText = expanded }
                     }
                 }
@@ -87,7 +90,7 @@ struct Selection {
                               CFEqual(field, current) else { return nil }
                         if missing { selected = value }
                         if captureLinks, let base = selected,
-                           let expanded = Links.read(board, matching: base), expanded != base {
+                           let expanded = Links.read(board, matching:base, report:{ references = $0 }), expanded != base {
                             linkedText = expanded
                         }
                         guard generation == board.changeCount, app.isActive else { return nil }
@@ -98,7 +101,7 @@ struct Selection {
         }
         guard let text = selected, !text.trimmed.isEmpty else { return nil }
         return Selection(app: app, element: field, text: text, range: range,
-                         window: element(readAX(root, kAXFocusedWindowAttribute)), linkedText: linkedText)
+                         window: element(readAX(root, kAXFocusedWindowAttribute)), linkedText: linkedText, references:references)
     }
 
     func matches(_ other: Selection, checkLinks: Bool = true) -> Bool {
@@ -183,7 +186,9 @@ struct Selection {
         let before = readAX(element, kAXValueAttribute) as? String
         let span = range.map { NSRange(location: $0.location, length: $0.length) }
         var check = ReplacementCheck(original: text, replacement: result, range: span, before: before)
-        guard stillFocused(), copyText(result), app.isActive else { return .unconfirmed }
+        let rich = Links.richText(result,references:references).string
+        var richCheck = ReplacementCheck(original:text,replacement:rich,range:span,before:before)
+        guard stillFocused(), Links.write(result,to:.general,references:references), app.isActive else { return .unconfirmed }
         let status = item.map { AXUIElementPerformAction($0, kAXPressAction as CFString) }
         // Never send a second paste after an accepted or timed-out menu action.
         if status == nil || status == .actionUnsupported || status == .notImplemented {
@@ -201,6 +206,11 @@ struct Selection {
                 slice = readSlice(span.location, length: result.utf16.count)
             }
             if check.committed(value: value, slice: slice) { return .applied }
+            if rich != result {
+                var richSlice: String?
+                if value == nil, let span { richSlice = readSlice(span.location,length:rich.utf16.count) }
+                if richCheck.committed(value:value,slice:richSlice) { return .applied }
+            }
         }
         return .unconfirmed
     }
@@ -219,6 +229,5 @@ struct Selection {
 
 @discardableResult
 func copyText(_ text: String) -> Bool {
-    NSPasteboard.general.clearContents()
-    return NSPasteboard.general.setString(text, forType: .string)
+    Links.write(text,to:.general)
 }

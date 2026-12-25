@@ -85,6 +85,8 @@ struct CommandList: View {
     var selection: String?
     let commit: () -> Void
     let cancel: () -> Void
+    var phase: SkillLoader.Phase = .ready
+    var retry: () -> Void = {}
     @State private var hovered: String?
 
     private func move(_ delta: Int) {
@@ -119,6 +121,9 @@ struct CommandList: View {
                 KeyHint("↓")
                 Text("Navigate").font(.system(size:11.5)).padding(.leading,2)
             }.foregroundStyle(Ink.faint).padding(.horizontal,16).frame(height:30)
+            if phase != .ready {
+                SkillStatus(phase:phase, retry:retry)
+            }
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing:2) {
@@ -126,10 +131,10 @@ struct CommandList: View {
                     }.padding(.horizontal,10)
                 }
                 .overlay {
-                    if rows.isEmpty { Label("No matching actions",systemImage:"magnifyingglass").foregroundStyle(Ink.secondary) }
+                    if rows.isEmpty && phase == .ready { Label("No matching actions",systemImage:"magnifyingglass").foregroundStyle(Ink.secondary) }
                 }
                 .onChange(of:rows,initial:true) {
-                    if !rows.contains(mode), let first = rows.first { mode = first }
+                    if phase == .ready, !mode.isEmpty, !rows.contains(mode), let first = rows.first { mode = first }
                     proxy.scrollTo(mode)
                 }
                 .onChange(of:mode) { proxy.scrollTo(mode) }
@@ -168,5 +173,25 @@ struct CommandList: View {
             .help(prompt ? "Run your own prompt in " + Provider.current.rawValue : (skills.first(where: { $0.id == id })?.file.path ?? id))
             .accessibilityAddTraits(active ? .isSelected : [])
             .onHover { inside in if inside { hovered = id } else if hovered == id { hovered = nil } }
+    }
+}
+
+struct SkillStatus: View {
+    let phase: SkillLoader.Phase
+    let retry: () -> Void
+    var body: some View {
+        HStack(spacing:8) {
+            if phase == .loading {
+                ProgressView().controlSize(.small)
+                Text("Loading skills…")
+            } else {
+                Image(systemName:"exclamationmark.triangle")
+                Text("Skills unavailable. Retry or choose the prompt action.")
+                Spacer()
+                Button("Retry",action:retry).buttonStyle(.link)
+            }
+            Spacer(minLength:0)
+        }.font(.system(size:12)).foregroundStyle(phase == .loading ? Ink.secondary : Ink.coral)
+            .padding(.horizontal,18).frame(height:32)
     }
 }

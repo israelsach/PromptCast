@@ -7,7 +7,54 @@ import Foundation
         return try JSONSerialization.jsonObject(with: Data(json)) as! [String: String]
     }
 
+    static func testDiscovery() {
+        func waitFor(_ done: () -> Bool) {
+            let deadline = Date(timeIntervalSinceNow:2)
+            while !done() && Date() < deadline { RunLoop.main.run(until:Date(timeIntervalSinceNow:0.01)) }
+            precondition(done())
+        }
+        let old = URL(fileURLWithPath:"/old"), new = URL(fileURLWithPath:"/new")
+        let gate = DispatchSemaphore(value:0)
+        let finished = DispatchSemaphore(value:0)
+        let loader = SkillLoader { provider,folder,_ in
+            precondition(!Thread.isMainThread)
+            if folder == old {
+                _ = gate.wait(timeout:.now()+2)
+                finished.signal()
+                return [Skill(id:"stale",file:old)]
+            }
+            if provider == .claude { throw DraftError("Unavailable") }
+            return []
+        }
+        var phase = SkillLoader.Phase.loading
+        loader.load(.codex,old) { _ in fatalError("Stale catalog") }
+        loader.load(.claude,new) { result in
+            guard case .failure = result else { fatalError("Lookup failed silently") }
+            phase = .failed
+        }
+        precondition(!loader.matches(.codex,old) && loader.matches(.claude,new))
+        waitFor { phase == .failed }
+        gate.signal()
+        precondition(finished.wait(timeout:.now()+2) == .success)
+        loader.load(.codex,new) { result in
+            guard case .success(let entries) = result, entries.isEmpty else { fatalError("Empty catalog") }
+            phase = .ready
+        }
+        waitFor { phase == .ready }
+        loader.load(.codex,old) { _ in fatalError("Cancelled picker reopened") }
+        loader.cancel()
+        gate.signal()
+        precondition(finished.wait(timeout:.now()+2) == .success)
+        RunLoop.main.run(until:Date(timeIntervalSinceNow:0.05))
+        let entries = [Skill(id:"text-refinement",file:new)]
+        precondition(SkillLoader.initialMode([],choice:"") == Transform.asPrompt)
+        precondition(SkillLoader.initialMode(entries,choice:"") == "text-refinement")
+        precondition(SkillLoader.initialMode(entries,choice:Transform.asPrompt) == Transform.asPrompt)
+        print("PASS • background lookup, changed context, failure, empty catalog, cancellation and explicit prompt choice.")
+    }
+
     static func main() throws {
+        testDiscovery()
         let choices = ["my-skill", "text-refinement", "slack-message-composer"].map {
             Skill(id: $0, file: URL(fileURLWithPath: "/dev/null"))
         }

@@ -126,12 +126,12 @@ final class ContextServer {
 
     // The discovery process has no model turns. It inherits the user's plugin
     // settings so that skills/list can distinguish disabled and enabled skills.
-    static func discover(folder: URL? = nil, apps: Bool = false) throws -> (skills:[Skill], services:Set<String>) {
+    static func discover(folder: URL? = nil, apps: Bool = false, run: CodexRun = CodexRun()) throws -> (skills:[Skill], services:Set<String>) {
         let fm = FileManager.default
         let directory = fm.temporaryDirectory.appendingPathComponent("PromptCast-profile-" + UUID().uuidString)
         try fm.createDirectory(at:directory,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
         defer { try? fm.removeItem(at:directory) }
-        let server = ContextServer(), run = CodexRun()
+        let server = ContextServer()
         let timeout = DispatchWorkItem { run.cancel("Discovery timed out.") }
         DispatchQueue.global().asyncAfter(deadline:.now() + (apps ? 12 : 6), execute:timeout)
         defer { timeout.cancel() }
@@ -143,7 +143,9 @@ final class ContextServer {
         }
         try server.initialize()
         let result = try server.call("skills/list", ["cwds":[folder?.path ?? directory.path],"forceReload":true])
-        let rows = (result["data"] as? [JSONObject])?.first?["skills"] as? [JSONObject] ?? []
+        guard let rows = (result["data"] as? [JSONObject])?.first?["skills"] as? [JSONObject] else {
+            throw Self.disconnected
+        }
         return (Skill.fromCLI(rows),[])
     }
 
@@ -269,6 +271,9 @@ final class ContextServer {
             content = tool == "skill_read" ? value : String(value.prefix(36000)) + (value.count > 36000 ? "\n[truncated]" : "")
         } catch {
             success = false
+            if tool == "app_read", activeRun?.contextNotice.isEmpty == true {
+                activeRun?.contextNotice = "A connected app could not be read. Check the result before replacing."
+            }
             content = "Read failed or unavailable. Check parameters and access. Do not claim you read this source."
         }
         activeRun?.activity.stage = .waiting
@@ -417,7 +422,9 @@ final class ContextServer {
                     }
                 } catch {
                     try run.checkCancellation()
-                    run.contextNotice = "Some connected apps or Slack links were unavailable. Use only verified information."
+                    run.contextNotice = messages.count < links.count
+                        ? "Some linked Slack messages could not be read. Check the result before replacing."
+                        : "Some connected apps were unavailable. Check the result before replacing."
                 }
             }
             try run.checkCancellation()

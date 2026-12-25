@@ -13,7 +13,7 @@ import AppKit
             precondition(frame.maxY == selection.minY-10 && frame.midX == selection.midX)
         }
         let near = CGRect(origin:high.petOrigin(),size:pet)
-        precondition(near.minX + Placement.catCenter == selection.midX && near.maxY == selection.minY - 3)
+        precondition(near.minX + Placement.catCenter == selection.midX && near.maxY <= selection.minY - 7)
         let low = Placement(anchor:CGRect(x:1420,y:40,width:10,height:20),visible:screen)
         precondition(low.origin(for:picker).y == 70)
         let second = CGRect(x:-1440,y:900,width:1440,height:900)
@@ -29,6 +29,23 @@ import AppKit
                 precondition(placement.visible.contains(frame) && !frame.intersects(placement.anchor))
             }
         }
+        for display in [screen,second] {
+            for height in [12.0,200.0,display.height-64] {
+                let draft = CGRect(x:display.minX+100,y:display.minY+height,width:455,height:48)
+                let chip = CGRect(x:draft.minX+333,y:draft.minY+39,width:0,height:0)
+                let field = draft.insetBy(dx:-40,dy:-8)
+                let partial = CGRect(x:draft.minX+5,y:draft.minY+24,width:438,height:24)
+                for bounds in [draft,chip,partial,partial.offsetBy(dx:0,dy:-24)] {
+                    for composer in [nil,field] as [CGRect?] {
+                        let location = Placement(anchor:bounds,visible:display,composer:composer)
+                        let frame = CGRect(origin:location.petOrigin(),size:pet)
+                        precondition(location.visible.contains(frame) && !frame.intersects(draft))
+                        if let composer { precondition(!frame.intersects(composer)) }
+                    }
+                }
+            }
+        }
+        print("PASS • wrapped draft, missing bounds and partial lines on two displays.")
         print("PASS • selection placement, pointer fallback, multiple displays, edges and pet resizing.")
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
@@ -78,6 +95,57 @@ import AppKit
         board.setString(url, forType: .URL)
         precondition(Links.read(board) == url)
         print("PASS • AX, HTML, Slack URL substitution, RTF, plain URLs, repeated labels and prompt payload.")
+        let epic = "https://issues.example.com/browse/DEMO-123?view=all&filter=a%2Bb#detail"
+        let next = "https://issues.example.com/browse/DEMO-124?view=all#release"
+        let anchor = "<a href='\(epic.replacingOccurrences(of:"&",with:"&amp;"))'>Delivery epic</a>"
+        let demo = Skill(id:"example",file:URL(fileURLWithPath:#filePath))
+        for label in ["Delivery epic","DEMO-123",epic] {
+            let input = "Attached epic: " + label
+            board.clearContents()
+            board.setString(input,forType:.string)
+            board.setString("<a href='https://outside.example'>Other</a><!--StartFragment-->Attached epic: \(anchor)<!--EndFragment-->",forType:.html)
+            var refs = [Links.Link]()
+            let expanded = Links.read(board,matching:input,report:{refs=$0})!
+            let expected = label == epic ? input : input+" (\(epic))"
+            precondition(expanded == expected)
+            let skill = Transform.apply(demo,to:expanded)
+            let data = try skill.request()
+            let payload = try JSONSerialization.jsonObject(with:data[data.firstIndex(of:123)!...]) as! [String:String]
+            precondition(payload["sourceText"] == expected)
+            precondition(Links.review(skill,result:input+" with no reference",notice:"").isEmpty == (label == epic))
+            precondition(!Links.review(skill,result:expanded.replacingOccurrences(of:"#detail",with:"#different"),notice:"").isEmpty)
+            precondition(Links.review(skill,result:expanded,notice:"").isEmpty)
+            precondition(Links.review(.prompt(expanded),result:"no references",notice:"").isEmpty)
+            precondition(Links.review(.prompt(expanded),result:"needs context",notice:"Unavailable") == "Unavailable")
+            let output = expanded.replacingOccurrences(of:"Attached epic:",with:"Please review:")
+            precondition(Links.write(output,to:board,references:refs))
+            precondition(board.string(forType:.string) == output)
+            let html = Links.html(board.data(forType:.html)!)!
+            precondition(html.links.map(\.url) == [epic] && html.links[0].label == label)
+            let rich = try NSAttributedString(data:board.data(forType:.rtf)!,options:[.documentType:NSAttributedString.DocumentType.rtf],documentAttributes:nil)
+            precondition(Links.attributed(rich).map(\.url) == [epic])
+            precondition(Links.read(board) == output)
+        }
+        board.clearContents()
+        board.setString("DEMO-123",forType:.string)
+        board.setString(anchor,forType:.html)
+        precondition(Links.read(board) == "DEMO-123 (\(epic))")
+        precondition(Links.read(board,matching:"unrelated") == "unrelated")
+        board.clearContents()
+        board.setString("Delivery epic",forType:.string)
+        board.setString("Outside \(anchor) not selected",forType:.html)
+        precondition(Links.read(board) == "Delivery epic")
+        board.clearContents()
+        board.setString("Delivery epic and Delivery epic",forType:.string)
+        board.setString(anchor+" and <a href='\(next)'>Delivery epic</a>",forType:.html)
+        var references = [Links.Link]()
+        let both = Links.read(board,report:{ references = $0 })!
+        precondition(both == "Delivery epic (\(epic)) and Delivery epic (\(next))")
+        precondition(ReplacementOutcome.selectionChanged.shouldDismiss(result:both,copy:{ Links.write($0,to:board,references:references) }))
+        precondition(Links.html(board.data(forType:.html)!)!.links.map(\.url) == [epic,next])
+        precondition(board.string(forType:.string) == both)
+        precondition(Links.destinations("[Delivery epic](\(epic))").map(\.url) == [epic])
+        print("PASS • chip, title, bare URL, query, fragment, duplicate labels, rich paste, plain fallback and dropped-link review.")
         let app = NSRunningApplication.current
         let field = AXUIElementCreateApplication(app.processIdentifier)
         let other = AXUIElementCreateSystemWide()

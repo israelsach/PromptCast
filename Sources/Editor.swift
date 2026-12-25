@@ -3,7 +3,26 @@ import AppKit
 
 final class Editor: ObservableObject {
     @Published var skills = [Skill]()
-    @Published var mode = Transform.asPrompt
+    @Published var mode = ""
+    @Published var phase = SkillLoader.Phase.loading
+    private let loader = SkillLoader()
+
+    func reload() {
+        let settings = ServiceSettings.shared
+        phase = .loading
+        mode = ""
+        skills = []
+        loader.load(settings.provider,settings.folder) { [weak self] outcome in
+            guard let self, self.loader.matches(settings.provider,settings.folder) else { return }
+            switch outcome {
+            case .failure: self.phase = .failed
+            case .success(let skills):
+                self.skills = skills
+                self.mode = SkillLoader.initialMode(skills,choice:self.mode)
+                self.phase = .ready
+            }
+        }
+    }
     @Published var source = ""
     @Published var result: String?
     @Published var notice = ""
@@ -16,6 +35,7 @@ final class Editor: ObservableObject {
     @Published var trusted = false
     @Published var revision = UUID()
     var target: Selection?
+    var references = [Links.Link]()
     @Published var shortcutLabel = ""
     var changeShortcut: () -> Void = {}
     var requestAccess: () -> Void = {}
@@ -25,18 +45,19 @@ final class Editor: ObservableObject {
     var activity: WorkActivity? { job?.activity }
 
     var canRun: Bool {
-        !busy && !source.trimmed.isEmpty
+        !busy && !source.trimmed.isEmpty && !mode.isEmpty
     }
     func start(_ selection: Selection?) {
         reset()
-        skills = Skill.discover(provider:Provider.current, folder:ServiceSettings.shared.folder)
-        mode = skills.contains(where: { $0.id == "text-refinement" }) ? "text-refinement" : Transform.asPrompt
+        reload()
         trusted = AXIsProcessTrusted()
         target = selection
+        references = selection?.references ?? []
         source = selection?.input ?? ""
         revision = UUID()
     }
     func reset() {
+        loader.cancel()
         cancel()
         source = ""
         includeSlack = true
@@ -45,11 +66,13 @@ final class Editor: ObservableObject {
         notice = ""
     }
     func clipboard() {
-        guard let text = Links.read(.general) else {
+        var captured = [Links.Link]()
+        guard let text = Links.read(.general,report:{ captured = $0 }) else {
             notice = "No text on the clipboard."
             return
         }
         source = text
+        references = captured
         target = nil
         notice = ""
     }
@@ -61,6 +84,7 @@ final class Editor: ObservableObject {
     }
     @MainActor func run() {
         guard canRun else { return }
+        guard loader.matches(ServiceSettings.shared.provider,ServiceSettings.shared.folder) else { reload(); return }
         let input: Transform
         do {
             input = try Transform.selection(source, mode: mode, skills: skills)
@@ -78,14 +102,15 @@ final class Editor: ObservableObject {
             case .success(let text):
                 ServiceSettings.shared.record(run)
                 self.result = text
-                self.notice = run.contextNotice
+                let review = Links.review(input,result:text,notice:run.contextNotice)
+                self.notice = review.isEmpty ? run.contextNotice : review
             case .failure(let error): self.notice = error.localizedDescription
             }
         }
     }
     func copy() {
         guard let text = result, !text.trimmed.isEmpty else { return }
-        if copyText(text) { dismiss() } else { notice = "Couldn’t copy. Select the result and press ⌘C." }
+        if Links.write(text,to:.general,references:references) { dismiss() } else { notice = "Couldn’t copy. Select the result and press ⌘C." }
     }
 }
 
@@ -133,6 +158,7 @@ struct EditorView: View {
                 browser
             } else {
                 heading
+                if editor.phase != .ready && !preview { SkillStatus(phase:editor.phase,retry:editor.reload) }
                 field
                 if !preview {
                     ContextControls(screen:$editor.includeScreen,slack:$editor.includeSlack,
@@ -149,13 +175,12 @@ struct EditorView: View {
             editor.includeScreen = false
             editor.includeSlack = true
             editor.notice = ""
-            editor.skills = Skill.discover(provider:settings.provider,folder:settings.folder)
-            editor.mode = Transform.asPrompt
+            editor.reload()
             browsing = false
         }
         .onChange(of:folderPath) {
-            editor.skills = Skill.discover(provider:settings.provider,folder:settings.folder)
-            if !editor.skills.contains(where:{ $0.id == editor.mode }) { editor.mode = Transform.asPrompt }
+            editor.reload()
+            browsing = false
         }
         .onChange(of:editor.revision) { browsing = false; focus = .source }
         .onChange(of:browsing) { if !browsing { focus = .source } }
@@ -177,7 +202,7 @@ struct EditorView: View {
     }
     @ViewBuilder private var browser: some View {
         let rows = Commands.matches(editor.skills,query)
-        CommandList(mode:$candidate,query:$query,rows:rows,skills:editor.skills,commit:selectAction,cancel:back)
+        CommandList(mode:$candidate,query:$query,rows:rows,skills:editor.skills,commit:selectAction,cancel:back,phase:editor.phase,retry:editor.reload)
             .padding(.bottom,12)
         ActionBar(busy:false,label:"Choose action") {
             Button(action:back) { CommandLabel(query.isEmpty ? "Back" : "Clear","esc") }
@@ -196,7 +221,7 @@ struct EditorView: View {
             } label: {
                 HStack(spacing:10) {
                     ActionIcon(id:editor.mode)
-                    Text(preview ? "Result" : Commands.title(editor.mode))
+                    Text(preview ? "Result" : editor.mode.isEmpty ? "Choose action" : Commands.title(editor.mode))
                         .font(.system(size:18,weight:.semibold)).lineLimit(1)
                     if preview {
                         Text(Commands.title(editor.mode)).foregroundStyle(Ink.secondary).lineLimit(1)

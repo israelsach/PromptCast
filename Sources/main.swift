@@ -15,6 +15,7 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var origin: NSRunningApplication?
     private var inserting = false
     private var capturing = false
+    private let captureStatus = CaptureStatus()
     private var quick: QuickAction?
     private var savedEditor: (view: NSView, frame: NSRect, style: NSWindow.StyleMask)?
     private var editorAnchor: Placement?
@@ -69,7 +70,7 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let clicked = NSApp.currentEvent?.type == .leftMouseUp && frame.contains(mouse)
             let trigger = clicked ? mouse : NSPoint(x:frame.maxX - 66,y:frame.minY + 24)
             let placement = (editor.target == nil ? nil : editorAnchor)
-                ?? Placement(anchor:CGRect(origin:trigger,size:.zero), visible:area)
+                ?? Placement(anchor:CGRect(x:trigger.x-1,y:trigger.y-22,width:2,height:44), visible:area)
             let progress = NSHostingView(rootView: WorkingPet(activity:activity) { [weak self] in self?.editor.cancel() })
             progress.sizingOptions = []
             window.contentView = progress
@@ -115,6 +116,7 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate {
         actions.addItem(withTitle: "Open PromptCast", action: #selector(openEditor), keyEquivalent: "").target = self
         actions.addItem(withTitle: "AI Service & Apps…", action: #selector(showServiceSettings), keyEquivalent: "").target = self
         actions.addItem(withTitle: "Enable Selection Access…", action: #selector(enableAccess), keyEquivalent: "").target = self
+        actions.addItem(withTitle: "Recheck Selection Access…", action: #selector(recheckAccess), keyEquivalent: "").target = self
         actions.addItem(withTitle: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "").target = self
         actions.addItem(.separator())
         actions.addItem(withTitle: "Quit PromptCast", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -152,6 +154,16 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate {
         status.menu?.item(at: 0)?.title = "Use Selected Text     " + editor.shortcutLabel
     }
 
+    @objc private func recheckAccess() {
+        editor.trusted = AXIsProcessTrusted()
+        let alert = NSAlert()
+        alert.messageText = editor.trusted ? "macOS reports selection access" : "Selection access is unavailable"
+        alert.informativeText = "In Privacy & Security, review the grant for this copy of PromptCast. If macOS offers an app list, choose only the editors you use. Try the shortcut with a sample selection in each editor to check its access. Screen recording is optional."
+        alert.addButton(withTitle:"Done")
+        alert.addButton(withTitle:"Open Settings…")
+        if alert.runModal() == .alertSecondButtonReturn { enableAccess() }
+    }
+
     @objc private func enableAccess() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
         _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
@@ -169,7 +181,7 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard editor.trusted else {
             let alert = NSAlert()
             alert.messageText = "macOS hasn’t granted this copy of PromptCast access"
-            alert.informativeText = "Enable PromptCast in Privacy & Security. If the switch is already on, remove the PromptCast entry, then add this copy again.\n\n\(Bundle.main.bundlePath)\n\nYou can also right-click selected text and choose Services → Rewrite with PromptCast in supported apps."
+            alert.informativeText = "Review PromptCast in Privacy & Security. If macOS offers an app list, choose only the editors you use. After an update, check the entry for this copy, then choose Recheck Selection Access in the cat menu.\n\n\(Bundle.main.bundlePath)\n\nYou can also right-click selected text and choose Services → Rewrite with PromptCast in supported apps."
             alert.addButton(withTitle: "Open Settings…")
             alert.addButton(withTitle: "Cancel")
             if window.isMiniaturized { alert.addButton(withTitle: "Restore Editor") }
@@ -183,12 +195,30 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         capturing = true
+        let pointer = NSEvent.mouseLocation
+        captureStatus.show(at:pointer)
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            guard front.isActive else {
+                self.captureStatus.orderOut(nil)
+                self.capturing = false
+                return
+            }
+            self.capture(from:front,pointer:pointer)
+        }
+    }
+
+    private func capture(from front: NSRunningApplication, pointer: NSPoint) {
         let selection = Selection.read(from: front)
         DispatchQueue.main.asyncAfter(deadline: .now() + (selection == nil ? 0.18 : 0)) { [weak self] in
             guard let self else { return }
-            self.capturing = false
+            defer {
+                self.captureStatus.orderOut(nil)
+                self.capturing = false
+            }
             guard front.isActive else { return }
             guard let target = selection ?? Selection.read(from: front, allowCopy: true) else {
+                self.captureStatus.orderOut(nil)
                 let alert = NSAlert()
                 alert.window.level = .modalPanel
                 alert.messageText = "PromptCast couldn’t read selected text in \(front.localizedName ?? "this app")"
@@ -200,7 +230,7 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 else { front.activate(options: []) }
                 return
             }
-            let action = QuickAction(text: target.input, origin: target)
+            let action = QuickAction(text: target.input, origin: target, placement: Placement.near(target,mouse:pointer))
             self.quick = action
             action.onFinish = { [weak self] in self?.quick = nil }
             action.show()
@@ -219,21 +249,22 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @MainActor private func serve(_ board: NSPasteboard, refineImmediately: Bool,
                        error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        var references = [Links.Link]()
         guard quick == nil, !capturing, !inserting, NSApp.modalWindow == nil,
-              let text = Links.read(board) else {
+              let text = Links.read(board, report:{ references = $0 }) else {
             error.pointee = "Finish the current action and select editable text first."
             return
         }
-        let action = QuickAction(text: text, origin: nil)
-        if refineImmediately && !action.skills.contains(where: { $0.id == "text-refinement" }) {
-            error.pointee = "The text-refinement skill is missing. Choose Rewrite with PromptCast to select another skill."
-            return
-        }
+        let action = QuickAction(text:text,origin:nil,references:references)
         quick = action
         defer { quick = nil }
-        guard let result = action.runService(refineImmediately: refineImmediately) else { return }
-        board.clearContents()
-        if !board.setString(result, forType: .string) { error.pointee = "Could not return the result." }
+        guard let result = action.runService(refineImmediately: refineImmediately) else {
+            // Returning the original input as a Service result triggers an
+            // unwanted paste in WebKit. Leave the private return board empty.
+            board.clearContents()
+            return
+        }
+        if !Links.write(result,to:board,references:references) { error.pointee = "Could not return the result." }
     }
 
     @objc private func changeShortcut() {
@@ -311,7 +342,7 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let outcome = await selection.replace(with: text)
             guard let self else { return }
             self.inserting = false
-            if outcome.shouldDismiss(result: text, copy: copyText) {
+            if outcome.shouldDismiss(result:text,copy:{ Links.write($0,to:.general,references:selection.references) }) {
                 self.editor.reset()
                 self.origin = nil
             } else {
