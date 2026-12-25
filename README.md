@@ -9,6 +9,14 @@ PromptCast is a native macOS menu bar app that lets you use **Codex** or **Claud
 
 You can also use right-click **Services** or open the full editor to preview a result. Connected apps and screen capture start off. The configurable shortcut requires macOS selection access.
 
+## See PromptCast in action
+
+[![A selected launch update is polished in place with the Text Refinement skill](Docs/Demo/preview.gif)](Docs/Demo/PromptCast-GitHub.mp4)
+
+**[Watch the 48-second demo](Docs/Demo/PromptCast-GitHub.mp4)** · [Full-quality video](Docs/Demo/PromptCast-Live.mp4) · [Square video](Docs/Demo/PromptCast-Live-Social.mp4)
+
+The demo shows a personal skill polishing a team update, then a custom prompt generating three names for a bookstore café. Both examples use live Codex responses in a test editor with connected apps off. The editor calls PromptCast through macOS Services. The recording combines the windows and shortens the wait times.
+
 ## Quick start
 
 This is a source distribution. You need macOS 14 or later, Apple Command Line Tools with Swift, and a signed-in Codex CLI or Claude Code for live requests. Run `xcode-select --install` if you need the developer tools. Build from the project root in a logged-in desktop session. Quit an existing copy of PromptCast before installing an update.
