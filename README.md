@@ -1,21 +1,30 @@
 # PromptCast
 
-PromptCast is a native macOS menu bar app that lets you use **Codex** or **Claude Code** wherever you write. Select text, press **Control–Option–Space** (⌃⌥Space), and choose an action. PromptCast tries to replace the selection in place. You decide when to send it.
+**Prompt from anywhere on your Mac.** Type a question or instruction in a message, note, or email. PromptCast asks Codex or Claude Code and puts the answer back in the same field. You decide what to send.
 
-| With “when can we ship?” selected | What happens |
-| --- | --- |
-| **Text Refinement** (if installed) | Your skill applies its own rules. One possible result is “When can we ship?” |
-| **Use selection as prompt** | The assistant tries to answer the question and may ask which release you mean. |
+Select your prompt, press **⌃⌥Space** (Control–Option–Space), choose **Use selection as prompt**, then press **Return**. [Set up PromptCast](#quick-start)
 
-You can also use right-click **Services** or open the full editor to preview a result. Connected apps and screen capture start off. The configurable shortcut requires macOS selection access.
+https://github.com/user-attachments/assets/0806b503-038f-472a-b0f5-47bbb26ef5ee
 
-## See PromptCast in action
+[Download the 48-second demo with sound](https://github.com/israelsach/PromptCast/raw/refs/heads/main/Docs/Demo/PromptCast-GitHub.mp4) · [Full quality](https://github.com/israelsach/PromptCast/raw/refs/heads/main/Docs/Demo/PromptCast-Live.mp4) · [Square version](https://github.com/israelsach/PromptCast/raw/refs/heads/main/Docs/Demo/PromptCast-Live-Social.mp4)
 
-[![A selected launch update is polished in place with the Text Refinement skill](Docs/Demo/preview.gif)](Docs/Demo/PromptCast-GitHub.mp4)
+## Try it where you work
 
-**[Watch the 48-second demo](Docs/Demo/PromptCast-GitHub.mp4)** · [Full-quality video](Docs/Demo/PromptCast-Live.mp4) · [Square video](Docs/Demo/PromptCast-Live-Social.mp4)
+| Where you’re typing | Select this prompt | One possible answer |
+| --- | --- | --- |
+| Team chat | Give me three playful names for a coffee shop inside a bookstore. | Grounds for Fiction, Read Between the Lattes, Once Upon a Grind |
+| Email subject | Write a subject line for a bookstore café opening. | Coffee, books, and a grand opening |
+| Spreadsheet formula bar | Give me a formula to count “Paid” in column C. | `=COUNTIF(C:C,"Paid")` |
+| Notes | Split a $96 bill three ways with a 20% tip. How much does each person pay? | $38.40 per person |
 
-The demo shows a personal skill polishing a team update, then a custom prompt generating three names for a bookstore café. Both examples use live Codex responses in a test editor with connected apps off. The editor calls PromptCast through macOS Services. The recording combines the windows and shortens the wait times.
+No skill is required. For repeat tasks, choose one of your own skills in the picker. If the shortcut can’t safely replace the selection, PromptCast copies the answer so you can paste it yourself.
+
+<details>
+<summary>How the demo was recorded</summary>
+
+The message drafts show live Codex responses in a test editor through macOS Services. The notes, email, and spreadsheet scenes are illustrations. The windows were arranged for clarity and wait times were shortened.
+
+</details>
 
 ## Quick start
 
@@ -29,17 +38,13 @@ open "$HOME/Applications/PromptCast.app"
 
 **First run** — Click the provider name in the editor or choose **AI Service & Apps…** from the menu bar. Use **Sign in…** to start the official CLI login in Terminal. Finish it there, then click **Refresh**. Select a signed-in service. PromptCast stores the service choice locally and never asks for your password or copies credentials.
 
-**Your skills** — The default installation leaves your skills untouched. Codex lists enabled personal, project and plugin skills through its CLI. Claude Code mode looks in `~/.claude/skills` and then `~/.agents/skills`. Hover over a skill in the picker to see its file path. PromptCast reads the selected skill’s own `SKILL.md` when you run it. The app does not bundle the repository example or use it as a fallback.
+Choose **Enable Selection Access…** in the menu bar for the global shortcut. In a disposable document, try one of the prompts above with **Apps off**, no folder and **Full screen** off. You can also right-click selected text and choose **Services → Rewrite with PromptCast** in supported apps, or open the full editor to preview an answer.
 
-Use **Enable Selection Access…** for the global shortcut. In a disposable document, select “when can we ship?” with **Apps off**, no folder and **Full screen** off. Try **Use selection as prompt** to answer the question or choose one of your skills to transform it. If you have no skills installed, prompt mode still works.
+**Your skills** — The default installation leaves your skills untouched. Codex lists enabled personal, project and plugin skills through its CLI. Claude Code mode looks in `~/.claude/skills` and then `~/.agents/skills`. Hover over a skill in the picker to see its file path. PromptCast reads the selected skill’s own `SKILL.md` when you run it. The app does not bundle the repository example or use it as a fallback.
 
 **Privacy** — The chosen provider receives the selection, the full instructions of any selected skill and any enabled context. Codex also receives your configured writing guidance and a list of enabled skill names and descriptions. It can load additional relevant skill instructions even with connected apps off. App reads start off. The folder is a separate Codex preference that remains active until cleared. Full screen is optional for each request. A link in your selection remains part of the text even if app reads are off. Review the result before sending.
 
 **Troubleshooting** — If the service is missing, install its CLI and sign in. PromptCast checks the ChatGPT and Codex application bundles, common Homebrew locations and the current user's local binary directory. The app uses the CLI’s sign-in, not the presence of an open desktop chat. A missing app connection does not prevent writing. If the writer itself cannot be isolated, the request stops.
-
-## Optional starter skill
-
-If you want a sample writing skill, run `./Tools/install-example.sh` separately. It copies the [Text Refinement example](Examples/text-refinement/SKILL.md) to `~/.agents/skills/text-refinement/SKILL.md` only if neither `~/.agents/skills` nor `~/.codex/skills` already has a `text-refinement` entry. The local copy is independent of this repository. The immediate **Refine Text with PromptCast** Service requires an available `text-refinement` skill.
 
 ## Compact picker and progress
 
@@ -67,8 +72,8 @@ Every Codex action starts a fresh writing thread, even with apps off. PromptCast
 
 Select text in an editable field and right-click it. In apps that expose macOS **Services**, you can choose either action. Some apps also list **Services** under the app name in the menu bar.
 
+- **Rewrite with PromptCast** opens the picker. Use the selected text as your prompt or choose one of your skills. Check **Full screen** if you want to share the main display with the selected service for that request.
 - **Refine Text with PromptCast** sends the selection to the selected service immediately with your `text-refinement` skill. It returns the rewrite to the same field. This action never attaches a screenshot.
-- **Rewrite with PromptCast** opens the skill and prompt picker. Choose a skill or use the selected text as your prompt. Check **Full screen** if you want to share the main display with the selected service for that request.
 
 The app passes selected text to PromptCast and receives the result through a dedicated Services pasteboard. Services works without Accessibility permission and has a 165-second limit including time to choose an action. If an app has its own context menu without Services, use the PromptCast keyboard shortcut.
 
@@ -100,7 +105,7 @@ To draft a reply using a visible conversation, select a question such as “What
 
 1. In the cat menu choose **Enable Selection Access…**. Turn on PromptCast in **System Settings → Privacy & Security → Device Control and Data Access** (called **Accessibility** on some macOS versions). If macOS offers app-specific access, choose only the editors you use. Some upgrades show earlier grants under **System & App Protection Override**. Check the entry for the installed copy in your home Applications folder. Choose **Recheck Selection Access…** in the cat menu, then test a disposable selection in each editor. This check reports general access, not each editor’s permissions. Screen recording is separate and optional.
 2. In a chat composer or another editable field, select the words to replace. Press your PromptCast shortcut (**Control–Option–Space** by default) or use **Use Selected Text** in the menu bar. The action picker shows a scrollable preview of your selection. A minimized draft stays separate.
-3. Type to filter actions, then use **↑** or **↓** to highlight a skill such as **Text Refinement**. You can also click a row. Choose **Use selection as prompt** if the selected words themselves are an instruction like “Write a short birthday greeting for a colleague.”
+3. Choose **Use selection as prompt** to answer the selected question or follow its instructions. For a saved action, type to filter skills, then use **↑** or **↓** to choose one. You can also click a row.
 4. Click **Run & Replace** or press Return. Keep the original selection in place. The output normally replaces the selection immediately. Review warnings about changed links or missing context before approving replacement. Check your draft before sending it. PromptCast never presses Return in the chat. Esc clears a search, closes an unfiltered picker or stops a running request.
 
 The shortcut checks the app, field, selected text and, when available, the window and range. PromptCast puts the result on the clipboard and invokes Paste so web editors receive a paste event. It never sends the message. It checks for the expected text twice before dismissing the result. If the selection changes or the edit cannot be confirmed, PromptCast automatically copies the result and closes. Check the field first. If the result is missing, use **⌘V** to paste it where you want it. PromptCast only shows the recovery window if the clipboard write also fails.
@@ -125,6 +130,10 @@ Click the cat icon in the menu bar and choose **Change Shortcut…**, or click t
 - **Skills** come from the CLI’s enabled personal, project and plugin entries. The personal text-refinement skill is pinned first. Plugin labels identify their source. Hover over an action to inspect its path. PromptCast checks the chosen file against a fresh inventory and includes the full SKILL.md. Either action can request additional enabled instructions by ID. These are text-only skills. Scripts, plugin actions and additional skill reference files are not executed or loaded.
 - **Claude** uses Claude Code in safe mode with tools, MCP, slash commands and session persistence disabled. It accepts typed prompts, explicitly selected local skills from ~/.claude/skills and ~/.agents/skills, and optional screen images. Codex-specific guidance, on-demand skill loading, connected apps and folder access are unavailable in this mode. The saved Codex folder is retained when switching back.
 - Every request uses a private temporary directory and standard input. PromptCast stores no draft history. The selected CLI and account policies still apply. Clipboard managers can retain copied text. The encoded request including an explicit skill is limited to 256 KB. A writing request has a 120-second timeout.
+
+## Optional starter skill
+
+If you want a sample writing skill, run `./Tools/install-example.sh` separately. It copies the [Text Refinement example](Examples/text-refinement/SKILL.md) to `~/.agents/skills/text-refinement/SKILL.md` only if neither `~/.agents/skills` nor `~/.codex/skills` already has a `text-refinement` entry. The local copy is independent of this repository. The immediate **Refine Text with PromptCast** Service requires an available `text-refinement` skill.
 
 ## Development
 
