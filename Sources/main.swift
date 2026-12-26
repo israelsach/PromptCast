@@ -23,7 +23,7 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
         configureMenus()
         NSApp.servicesProvider = self
-        shortcut = Shortcut { [weak self] in self?.useSelection() }
+        shortcut = Shortcut { [weak self] in self?.beginSelection(hotkey:true) }
         refreshShortcut()
         editor.changeShortcut = { [weak self] in self?.changeShortcut() }
         editor.requestAccess = { [weak self] in self?.enableAccess() }
@@ -121,14 +121,22 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         actions.addItem(withTitle: "Enable Selection Access…", action: #selector(enableAccess), keyEquivalent: "").target = self
         actions.addItem(withTitle: "Recheck Selection Access…", action: #selector(recheckAccess), keyEquivalent: "").target = self
         actions.addItem(withTitle: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "").target = self
+        actions.addItem(withTitle:"Copy last answer",action:#selector(copyLastAnswer),keyEquivalent:"").target = self
+        actions.addItem(withTitle:"Dismiss last answer",action:#selector(dismissLastAnswer),keyEquivalent:"").target = self
         actions.addItem(.separator())
         actions.addItem(withTitle: "Quit PromptCast", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         actions.delegate = self
         status.menu = actions
     }
 
+    @objc private func copyLastAnswer() { if !editor.recovery.copy() { NSSound.beep() } }
+    @objc private func dismissLastAnswer() { editor.recovery.dismiss() }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         guard menu === status.menu else { return }
+        for item in menu.items where item.action == #selector(copyLastAnswer) || item.action == #selector(dismissLastAnswer) {
+            item.isHidden = !editor.recovery.available
+        }
         let receiptTag = 2301
         for item in menu.items where item.tag == receiptTag { menu.removeItem(item) }
         guard let receipt = ServiceSettings.shared.lastReceipt else { return }
@@ -169,7 +177,8 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
 
     private func refreshShortcut() {
         guard let shortcut else { return }
-        editor.shortcutLabel = shortcut.active ? shortcut.combo.label : "Shortcut unavailable"
+        editor.registration = shortcut.combo.label + (shortcut.active ? " · Registered" : " · Registration failed")
+        editor.shortcutLabel = shortcut.active ? shortcut.combo.label : "Unavailable"
         status.menu?.item(at: 0)?.title = "Use Selected Text     " + editor.shortcutLabel
     }
 
@@ -191,13 +200,22 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         }
     }
 
-    @objc private func useSelection() {
-        guard !inserting, !capturing, window != nil, NSApp.modalWindow == nil else { return }
-        if let quick { quick.raise(); return }
+    @objc private func useSelection() { beginSelection(hotkey:false) }
+
+    private func beginSelection(hotkey: Bool) {
+        let attempt = SelectionAttempt()
+        if hotkey { editor.lastShortcut = attempt } else { editor.lastMenu = attempt }
+        let record: (SelectionAttempt.Stage) -> Void = { [weak editor] stage in
+            if hotkey { editor?.lastShortcut?.update(stage,for:attempt.id) }
+            else { editor?.lastMenu?.update(stage,for:attempt.id) }
+        }
+        guard !inserting, !capturing, window != nil, NSApp.modalWindow == nil else { record(.busy); return }
+        if let quick { record(.existing); quick.raise(); return }
         guard let front = NSWorkspace.shared.frontmostApplication,
-              front.processIdentifier != ProcessInfo.processInfo.processIdentifier else { openEditor(); return }
+              front.processIdentifier != ProcessInfo.processInfo.processIdentifier else { record(.editor); openEditor(); return }
         editor.trusted = AXIsProcessTrusted()
         guard editor.trusted else {
+            record(.denied)
             let alert = NSAlert()
             alert.messageText = "macOS hasn’t granted this copy of PromptCast access"
             alert.informativeText = "Review PromptCast in Privacy & Security. If macOS offers an app list, choose only the editors you use. After an update, check the entry for this copy, then choose Recheck Selection Access in the cat menu.\n\n\(Bundle.main.bundlePath)\n\nYou can also right-click selected text and choose Services → Rewrite with PromptCast in supported apps."
@@ -219,15 +237,16 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             guard front.isActive else {
+                record(.focus)
                 self.captureStatus.orderOut(nil)
                 self.capturing = false
                 return
             }
-            self.capture(from:front,pointer:pointer)
+            self.capture(from:front,pointer:pointer,record:record)
         }
     }
 
-    private func capture(from front: NSRunningApplication, pointer: NSPoint) {
+    private func capture(from front: NSRunningApplication, pointer: NSPoint, record: @escaping (SelectionAttempt.Stage) -> Void) {
         let selection = Selection.read(from: front)
         DispatchQueue.main.asyncAfter(deadline: .now() + (selection == nil ? 0.18 : 0)) { [weak self] in
             guard let self else { return }
@@ -235,8 +254,9 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
                 self.captureStatus.orderOut(nil)
                 self.capturing = false
             }
-            guard front.isActive else { return }
+            guard front.isActive else { record(.focus); return }
             guard let target = selection ?? Selection.read(from: front, allowCopy: true) else {
+                record(.empty)
                 self.captureStatus.orderOut(nil)
                 let alert = NSAlert()
                 alert.window.level = .modalPanel
@@ -253,6 +273,7 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
             self.quick = action
             action.onFinish = { [weak self] in self?.quick = nil }
             action.show()
+            record(.picker)
         }
     }
 
@@ -283,7 +304,10 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
             board.clearContents()
             return
         }
-        if !Links.write(result,to:board,references:references) { error.pointee = "Could not return the result." }
+        editor.recovery.keep(result,references:references)
+        if !Links.write(result,to:board,references:references) {
+            error.pointee = "Could not return the result. Choose Copy last answer in PromptCast within one minute."
+        }
     }
 
     @objc private func changeShortcut() {
@@ -372,7 +396,7 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         }
     }
 
-    func applicationWillTerminate(_ notification: Notification) { quick?.finish(); editor.cancel() }
+    func applicationWillTerminate(_ notification: Notification) { quick?.finish(); editor.cancel(); editor.recovery.dismiss() }
 }
 
 signal(SIGPIPE, SIG_IGN)

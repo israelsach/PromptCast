@@ -10,7 +10,7 @@ final class Editor: ObservableObject {
     @Published var skillChoice: ClaudePrompt.Choice?
     var needsSkillChoice: Bool {
         ServiceSettings.shared.provider == .claude && mode == Transform.asPrompt &&
-            skillChoice == nil && ClaudePrompt(source,skills:skills,catalogPending:phase != .ready) != nil
+            skillChoice == nil && ClaudePrompt(source,skills:skills,catalogPending:phase == .loading) != nil
     }
     @Published var phase = SkillLoader.Phase.loading
     private let loader: SkillLoader
@@ -39,8 +39,13 @@ final class Editor: ObservableObject {
         didSet { if oldValue != source { skillChoice = nil; review = nil } }
     }
     @Published var result: String? {
-        didSet { if result == nil { receipt = nil } }
+        didSet {
+            if result == nil { receipt = nil; reviewLinks = false }
+            linkChanges = reviewLinks ? result.flatMap { Links.changes(from:source,to:$0,references:references) } : nil
+        }
     }
+    private var reviewLinks = false
+    private(set) var linkChanges: Links.Changes?
     private(set) var receipt: RequestReceipt?
     @Published var notice = ""
     var showProgress: (Bool) -> Void = { _ in }
@@ -53,6 +58,11 @@ final class Editor: ObservableObject {
     @Published var revision = UUID()
     var target: Selection?
     var references = [Links.Link]()
+    let recovery = ServiceRecovery()
+    @Published var registration = "Shortcut not registered"
+    @Published var lastShortcut: SelectionAttempt?
+    @Published var lastMenu: SelectionAttempt?
+    func recheck() { trusted = AXIsProcessTrusted() }
     @Published var shortcutLabel = ""
     var changeShortcut: () -> Void = {}
     var requestAccess: () -> Void = {}
@@ -137,9 +147,9 @@ final class Editor: ObservableObject {
             switch reply {
             case .success(let text):
                 self.receipt = ServiceSettings.shared.record(run)
+                self.reviewLinks = input.selectedSkill != nil
                 self.result = text
-                let review = Links.review(input,result:text,notice:run.contextNotice)
-                self.notice = review.isEmpty ? run.contextNotice : review
+                self.notice = run.contextNotice
             case .failure(let error): self.notice = error.localizedDescription
             }
         }
@@ -195,6 +205,7 @@ struct EditorView: View {
     private var preview: Bool { editor.result != nil }
     private var buttonTitle: String {
         if settings.claudeScope(for:editor.source,includeSlack:editor.includeSlack) != nil { return "Review context" }
+        if isPrompt && settings.provider == .claude && editor.phase == .failed && !editor.needsSkillChoice { return "Run without a skill" }
         if isPrompt { return settings.provider.ask }
         return editor.mode == "text-refinement" ? "Refine" : "Apply skill"
     }
@@ -211,24 +222,29 @@ struct EditorView: View {
             HStack {
                 ProviderButton().disabled(editor.busy || preview || editor.review != nil)
                 Spacer()
-                if !editor.trusted {
-                    Button { showAccessHelp = true } label: {
-                        Image(systemName:"exclamationmark.circle")
-                            .foregroundStyle(Ink.coral).frame(width:24,height:28).contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityLabel("Selection access unavailable. Show Services alternatives.")
-                        .help("Selection access off. Use right-click Services in supported apps.")
-                        .popover(isPresented:$showAccessHelp) {
-                            VStack(alignment:.leading,spacing:9) {
-                                Text("Use selected text").font(.headline)
-                                Text("Right-click selected text in a supported app and choose Services → Rewrite with PromptCast.")
-                                Text("Refine Text with PromptCast requires an enabled text-refinement skill.").foregroundStyle(.secondary)
-                                Button("Enable selection access…") {
-                                    showAccessHelp = false
-                                    editor.requestAccess()
-                                }
-                            }.font(.system(size:13)).frame(width:265,alignment:.leading).padding(16)
-                        }
+                ViewThatFits(in:.horizontal) {
+                    Text("PromptCast").font(.system(size:13,weight:.semibold)).foregroundStyle(Ink.secondary).fixedSize()
+                    Color.clear.frame(width:0,height:0)
                 }
+                Spacer()
+                Button {
+                    editor.recheck()
+                    showAccessHelp = true
+                } label: {
+                    HStack(spacing:4) {
+                        Image(systemName:editor.trusted ? "info.circle" : "exclamationmark.circle")
+                        if !editor.trusted { Text("Recheck").font(.system(size:12,weight:.medium)) }
+                    }.foregroundStyle(editor.trusted ? Ink.secondary : Ink.coral)
+                        .frame(minWidth:24,minHeight:28).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(editor.trusted ? "Selection diagnostics and last request" : "Selection access unavailable. Recheck and show diagnostics")
+                    .help("Check access, shortcut events and the last request")
+                    .popover(isPresented:$showAccessHelp) {
+                        SelectionStatusView(editor:editor) {
+                            showAccessHelp = false
+                            editor.requestAccess()
+                        }
+                    }
                 Button(action:editor.changeShortcut) {
                     HStack(spacing:7) {
                         Image(systemName:"keyboard")
@@ -237,8 +253,8 @@ struct EditorView: View {
                 }.buttonStyle(QuietButton()).accessibilityLabel("Change shortcut \(editor.shortcutLabel)")
                     .help("Change the shortcut for selected text").disabled(editor.busy)
             }.padding(.leading,headerInset).padding(.trailing,14).frame(height:42)
-                .overlay(Text("PromptCast").font(.system(size:13,weight:.semibold)).foregroundStyle(Ink.secondary))
             Rule()
+            RecoveryBar(recovery:editor.recovery)
             if let review = editor.review {
                 ClaudeReviewView(review:review,screen:editor.includeScreen,compact:false,
                                  back:{ editor.review = nil },approve:editor.approve)
@@ -256,6 +272,7 @@ struct EditorView: View {
                                     choice:$editor.skillChoice, text:editor.source,mode:editor.mode,
                                     skills:editor.skills,phase:editor.phase).disabled(editor.busy)
                 }
+                if let changes = editor.linkChanges { LinkDisclosure(changes:changes) }
                 if !editor.notice.isEmpty {
                     AlertLine(text:editor.notice)
                 }
@@ -403,8 +420,12 @@ struct EditorView: View {
                     if let target = editor.target {
                         Button(action:editor.copy) { CommandLabel("Copy","⇧ ⌘ C") }
                             .buttonStyle(QuietButton()).keyboardShortcut("c",modifiers:[.shift,.command])
-                        Button { editor.replace(target,editor.result ?? "") } label: { CommandLabel("Replace","⌘ ↩") }
-                            .buttonStyle(LaunchButton()).keyboardShortcut(.return,modifiers:.command)
+                        if editor.linkChanges != nil {
+                            Button("Replace anyway") { editor.replace(target,editor.result ?? "") }.buttonStyle(QuietButton())
+                        } else {
+                            Button { editor.replace(target,editor.result ?? "") } label: { CommandLabel("Replace","⌘ ↩") }
+                                .buttonStyle(LaunchButton()).keyboardShortcut(.return,modifiers:.command)
+                        }
                     } else {
                         Button(action:editor.copy) { CommandLabel("Copy","⌘ ↩") }
                             .buttonStyle(LaunchButton()).keyboardShortcut(.return,modifiers:.command)

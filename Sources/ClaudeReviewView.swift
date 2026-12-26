@@ -141,7 +141,7 @@ struct ClaudeReviewView: View {
                 }
                 HStack(spacing:6) {
                     Text(review.scope.links.isEmpty ? "Only checked sources are shared." :
-                         "Fetch to read a link. Check to share its text.")
+                         "Fetch previews locally. Check to share with Claude.")
                         .foregroundStyle(Ink.secondary)
                     Spacer(minLength:0)
                     Text(compact ? "Press ⌘↩ to run" : "Press ⌘↩ to preview")
@@ -149,7 +149,7 @@ struct ClaudeReviewView: View {
                         .accessibilityLabel(compact ? "Press Command Return to run" : "Press Command Return to preview")
                 }.font(.system(size:12))
                 if review.input.sourceText.contains("https://") || review.input.sourceText.contains("http://") {
-                    Text("URLs stay in the input. Only listed links can be fetched here.")
+                    Text("The original URL stays in your prompt even if you skip the excerpt.")
                         .font(.caption).foregroundStyle(Ink.secondary)
                 }
                 if review.scope.folder != nil {

@@ -10,7 +10,8 @@ iconutil -c icns "$icons" -o "$bundle/Contents/Resources/PromptCast.icns"
 plutil -lint Info.plist
 cp Info.plist "$bundle/Contents/"
 swiftc -I "$(xcrun --sdk macosx --show-sdk-path)/usr/include/libxml2" -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -O Sources/*.swift -o "$bundle/Contents/MacOS/PromptCast"
-codesign --force --sign - "$bundle"
+# Leave certificate selection to the builder. Never choose a Keychain identity implicitly.
+codesign --force --sign "${PROMPTCAST_SIGN_IDENTITY:--}" "$bundle"
 codesign --verify --strict "$bundle"
 if [[ "${1:-}" == "--install" ]]; then
     mkdir -p "$HOME/Applications"

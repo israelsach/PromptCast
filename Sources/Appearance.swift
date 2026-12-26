@@ -151,6 +151,34 @@ struct ActionBar<Content: View>: View {
     }
 }
 
+struct LinkDisclosure: View {
+    let changes: Links.Changes
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:6) {
+            HStack {
+                Image(systemName:"exclamationmark.triangle.fill")
+                Text(verbatim:changes.summary).lineLimit(2).truncationMode(.middle)
+                Spacer(minLength:2)
+                if !changes.overflow {
+                    Button { expanded.toggle() } label: {
+                        CommandLabel(expanded ? "Hide links" : "Review links","⌘ L")
+                    }.buttonStyle(QuietButton()).keyboardShortcut("l")
+                        .accessibilityHint("Command L toggles the complete list of changed destinations.")
+                }
+            }.foregroundStyle(Ink.coral)
+            if expanded {
+                ScrollView {
+                    Text(verbatim:changes.entries.joined(separator:"\n\n"))
+                        .font(.system(size:12,design:.monospaced)).textSelection(.enabled)
+                        .frame(maxWidth:.infinity,alignment:.leading).padding(8)
+                }.frame(height:134).background(.black.opacity(0.18),in:RoundedRectangle(cornerRadius:8))
+            }
+        }.font(.system(size:12.5)).padding(.horizontal,18).padding(.bottom,8)
+    }
+}
+
 struct AlertLine: View {
     let text: String
     var body: some View {

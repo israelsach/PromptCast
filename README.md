@@ -28,7 +28,17 @@ The message drafts show live Codex responses in a test editor through macOS Serv
 
 ## Quick start
 
-This is a source distribution. You need macOS 14 or later, Apple Command Line Tools with Swift, and a signed-in Codex CLI or Claude Code for live requests. Run `xcode-select --install` if you need the developer tools. Build from the project root in a logged-in desktop session. Quit an existing copy of PromptCast before installing an update.
+[**Download PromptCast for Mac (.dmg)**](https://github.com/israelsach/PromptCast/releases/download/v2.2-build-25/PromptCast-build-25.dmg) · 2.2 build 25 beta · Apple silicon and Intel · macOS 14 or later
+
+1. Save open drafts and quit any running copy of PromptCast.
+2. Open the disk image and drag **PromptCast** to **Applications**. If you already use `~/Applications`, drag it there instead to keep one copy.
+3. Eject the disk image and open the installed app. You need a signed-in Codex CLI or Claude Code to run prompts.
+
+This beta is ad hoc signed and has no Apple notarization. macOS may block the first launch. Check the [release checksums](https://github.com/israelsach/PromptCast/releases/tag/v2.2-build-25) and follow [Apple’s guidance for downloaded apps](https://support.apple.com/en-us/102445) and your organization’s policies.
+
+### Build from source
+
+For a local build, install Apple Command Line Tools with Swift using `xcode-select --install` if needed. Save open drafts, quit PromptCast and run these commands from the project root in a logged-in desktop session.
 
 ```sh
 ./test.sh
@@ -38,7 +48,7 @@ open "$HOME/Applications/PromptCast.app"
 
 **First run** — Click the provider name in the editor or choose **AI Service & Apps…** from the menu bar. Use **Sign in…** to start the official CLI login in Terminal. Finish it there, then click **Refresh**. Select a signed-in service. PromptCast stores the service choice locally and never asks for your password or copies credentials.
 
-Choose **Enable Selection Access…** in the menu bar for the global shortcut. If access is missing, the warning icon beside the shortcut explains how to use Services, even with an open draft. In a disposable document, try one of the prompts above with apps, personal style and **Full screen** off and no folder selected. You can also right-click selected text and choose **Services → Rewrite with PromptCast** in supported apps, or open the full editor to preview an answer.
+Choose **Enable Selection Access…** in the menu bar for the global shortcut. Click **Recheck** beside the shortcut to inspect access without requesting a grant. When access is available, click the info icon there instead. Both show the running build, identifier, location, shortcut registration, last shortcut and menu attempts, and the latest request receipt. The diagnostic panel keeps only session metadata. It never records your selection. In a disposable document, try one of the prompts above with apps, personal style and **Full screen** off and no folder selected. You can also right-click selected text and choose **Services → Rewrite with PromptCast** in supported apps, or open the full editor to preview an answer.
 
 **Your skills** — The default installation leaves your skills untouched. Codex lists enabled personal, project and plugin skills through its CLI. Claude mode lists local writing skills from `~/.claude/skills` (or the configured Claude directory), `~/.agents/skills` and supported user plugins. The source labels **Claude**, **Agents** and **plugin@marketplace** distinguish skills with the same name. Hover over a skill in the picker to see its file path. PromptCast reads the selected skill’s own `SKILL.md` when you run it. The app does not bundle the repository example or use it as a fallback.
 
@@ -60,9 +70,9 @@ PromptCast checks the installed plugin list in safe mode. It supports enabled us
 
 PromptCast places the picker near your selected words. It uses the pointer when the source app can't report the selection's location. The picker tries below the selection, then above or beside it to stay on the visible display. Scroll the preview to read longer selections and links.
 
-**Ask Codex** or **Ask Claude** is selected as soon as the picker opens. Press Return to use the selection as a prompt, even while skills load. Search text stays in place when the list arrives. If discovery fails, you can still use Ask or choose **Retry**. The dedicated Refine service still waits for Text Refinement and never runs Ask automatically.
+**Ask Codex** or **Ask Claude** is selected as soon as the picker opens. Press Return to use the selection as a prompt, even while skills load. Search text stays in place when the list arrives. Esc clears the filter first. If discovery fails, you can still use Ask or choose **Retry**. The dedicated Refine service still waits for Text Refinement and never runs Ask automatically.
 
-In Claude mode, a possible skill request such as “Use brief” waits for the list or an explicit **Skip skill**. If discovery fails, **Continue as plain text** lets you select the original prompt without attaching a skill. When the list arrives, a matching name requires confirmation. Ordinary instructions such as “Use bullets” work directly when there is no skill by that name.
+In Claude mode, a possible skill request such as “Use brief” waits for the list or an explicit **Skip skill**. If discovery fails, ordinary wording like “Use bullets for the update” offers **Run without a skill** or **Retry**. Explicit references like `$brief`, `/brief` and “Use my brief skill” still require a decision. **Continue as plain text** skips attaching a file and waits for you to run. When the list arrives, a matching name requires confirmation. Ordinary instructions such as “Use bullets” work directly when there is no skill by that name.
 
 While the service works, a typing cat floats without a panel background outside the text field when space permits, near the selection or by the editor’s action button. If only a pointer position is available, the cat moves to the opposite edge of the display. The label shows the provider, elapsed seconds and current activity. It can show loading skills, connecting, checking apps, thinking or writing when those events are available. During quieter periods it shows **Working**. It never displays reasoning text, partial drafts or tool arguments. Click **×** or press **Esc** while the pet has focus to stop. When the full pet cannot fit beside a large selection, a smaller progress control shows the stage, time and Stop button. Drag its label to move it. A selection covering nearly the entire display can still overlap this control. The editor returns to its previous size when the request ends. The animation respects the macOS Reduce Motion setting.
 
@@ -119,11 +129,13 @@ Select text in an editable field and right-click it. In apps that expose macOS *
 
 The app passes selected text to PromptCast and receives the result through a dedicated Services pasteboard. Services works without Accessibility permission and has a 165-second limit including time to choose an action. If an app has its own context menu without Services, use the PromptCast keyboard shortcut.
 
+The host can reject the returned edit without telling PromptCast. For one minute after a Service returns an answer, the editor and menu bar offer **Copy last answer**. Only that click copies the answer to the general clipboard. Check the original field before pasting. The answer and its link references stay in memory until copied, dismissed, replaced by another Service answer, expired or the app quits.
+
 ## Links in your selection
 
 PromptCast passes HTTP and HTTPS destinations alongside the displayed link text. Check the preview for the URL before you run. PromptCast uses macOS link attributes and, in Slack, can issue Copy to recover a message link from the selected text. This can update the clipboard even if you cancel. Services and **Use clipboard** also accept rich text and HTML. When the source provides only a label, PromptCast cannot infer its URL.
 
-PromptCast offers rich text with clickable links and a plain version with the full URLs. The receiving app chooses the format. For a direct or named skill that adds, changes, removes or repeats a detected URL, the picker shows the result first. A new destination gets a short preview. Check the full URL in the result before approving it. Ordinary Ask prompts can return new links directly. Choose **Replace anyway** for an intentional change, copy the result or cancel. Preserving links requires no app connection or page fetch.
+PromptCast offers rich text with clickable links and a plain version with the full URLs. The receiving app chooses the format. For a direct or named skill that adds, changes, removes or repeats a detected URL, the picker shows the result first. Press **⌘L** or choose **Review links** to see every detected addition, removal and repetition, including queries and fragments. Above 256 links, check the full result manually. A known labelled destination retains terminal punctuation. Ambiguous punctuation in a query or fragment can also trigger review. Ordinary Ask prompts can return new links directly. Choose **Replace anyway** for an intentional change, copy the result or cancel. Preserving links requires no app connection or page fetch.
 
 ### Ask about a linked Slack message
 
@@ -145,7 +157,7 @@ To draft a reply using a visible conversation, select a question such as “What
 
 ## Replacing a selection
 
-1. In the cat menu choose **Enable Selection Access…**. Turn on PromptCast in **System Settings → Privacy & Security → Device Control and Data Access** (called **Accessibility** on some macOS versions). If macOS offers app-specific access, choose only the editors you use. Some upgrades show earlier grants under **System & App Protection Override**. Check the entry for the installed copy in your home Applications folder. Choose **Recheck Selection Access…** in the cat menu, then test a disposable selection in each editor. This check reports general access, not each editor’s permissions. Screen recording is separate and optional.
+1. In the cat menu choose **Enable Selection Access…**. Turn on PromptCast in **System Settings → Privacy & Security → Device Control and Data Access** (called **Accessibility** on some macOS versions). If macOS offers app-specific access, choose only the editors you use. Some upgrades show earlier grants under **System & App Protection Override**. Check the entry for the installed copy using **Recheck → Show this copy in Finder**. Choose **Recheck Selection Access…** in the cat menu, then test a disposable selection in each editor. This check reports general access, not each editor’s permissions. Screen recording is separate and optional.
 2. In a chat composer or another editable field, select the words to replace. Press your PromptCast shortcut (**Control–Option–Space** by default) or use **Use Selected Text** in the menu bar. The action picker shows a scrollable preview of your selection. A minimized draft stays separate.
 3. Choose **Ask Codex** or **Ask Claude** to answer the selected question or follow its instructions. For a saved action, type to filter skills, then use **↑** or **↓** to choose one. You can also click a row.
 4. Click **Run & Replace** or press Return. Keep the original selection in place. The output normally replaces the selection immediately. Review warnings about changed links or missing context before approving replacement. Check your draft before sending it. PromptCast never presses Return in the chat. Esc clears a search, closes an unfiltered picker or stops a running request.
@@ -199,8 +211,12 @@ The app targets macOS 14 and later. The release review used macOS 27.0.1 and Swi
 open "$HOME/Applications/PromptCast.app"
 ```
 
-The build is locally ad-hoc signed. The internal bundle identifier and folder preference key retain the original names for compatibility with earlier installations. After a rebuild, macOS may require removing and adding PromptCast again in Device Control and Data Access and Screen & System Audio Recording. To uninstall, quit from the menu bar, remove the app from Accessibility if enabled, and move ~/Applications/PromptCast.app to the Trash.
+To create a universal disk image, run `./Tools/package-dmg.sh`. It builds both architectures in a temporary directory, verifies the app and image, and prints the SHA-256 digest and output path under `.build/`. Move an existing image aside before packaging the same build again.
+
+By default the build uses an ad hoc signature. To test with a consistent signing identity, use an existing approved Mac code signing identity by setting `PROMPTCAST_SIGN_IDENTITY` to its exact name or fingerprint in your local shell before running `./build.sh`. Signing failures stop the build. No certificate or key belongs in this repository. Use the same approved identity and a dedicated test location across builds. Keep the installed app untouched. Quit other copies after saving drafts and open the exact test bundle. For repeat trials reuse it without moving or rebuilding it. Verify **Recheck → Show this copy in Finder** and the recorded build and registration. A successful signature check alone cannot establish selection access.
+
+The internal bundle identifier and folder preference key retain the original names for compatibility with earlier installations. After a rebuild, recheck selection access for the exact copy. Screen recording is separate and optional. To uninstall, quit from the menu bar, remove the app from Accessibility if enabled, and move ~/Applications/PromptCast.app to the Trash.
 
 ## Testing web editors
 
-Run `zsh Tests/build-composer.sh` and open `.build/WebComposer.app` to use the local test editor. **Select middle sentence** highlights only the text between the separators. Run PromptCast and confirm that both the visible field and the saved draft change, with one paste and one accepted change. Reset, enable **Reject edits**, reselect the middle, and run the global shortcut again. Expect zero accepted changes and a closed picker. Disable rejection, reselect the original words, and press **⌘V** to verify the copied result. The local fixture makes no network requests. Running the skill sends the sample to the chosen service.
+Run `zsh Tests/build-composer.sh` and open `.build/WebComposer.app` to use the local test editor. **Select middle sentence** highlights only the text between the separators. Run PromptCast and confirm that both the visible field and the saved draft change, with one paste and one accepted change. Reset, enable **Reject edits**, reselect the middle, and run the global shortcut again. Expect zero accepted changes and a closed picker. Disable rejection, reselect the original words, and press **⌘V** to verify the copied result. Use **Select a linked prompt** for a separate ordinary paste and Services trial. Press **⌘Z** once after each edit. The fixture checks both draft values and hyperlink targets and reports **Original draft and links restored**. Press **⇧⌘Z** to redo. For an automated local edit and menu check, run `.build/WebComposer.app/Contents/MacOS/WebComposer --check-undo`. This check bypasses Services and the general clipboard. The local fixture makes no network requests. Running the skill sends the sample to the chosen service.

@@ -114,6 +114,27 @@ import AppKit
         let next = "https://issues.example.com/browse/DEMO-124?view=all#release"
         let anchor = "<a href='\(epic.replacingOccurrences(of:"&",with:"&amp;"))'>Delivery epic</a>"
         let demo = Skill(id:"example",file:URL(fileURLWithPath:#filePath))
+        let base = "https://example.org/ref?q=value"
+        for ending in ["!",".","?",":",";",",",")","%21","%2E","%3F","%3A","%3B","%2C","%29"] {
+            let exact = base + ending
+            let reference = Links.Link("Doc",exact)!
+            let phrase = "Doc (\(exact))"
+            precondition(Links.destinations(phrase).map(\.url) == [exact])
+            precondition(Links.review(.apply(demo,to:phrase),result:phrase,notice:"",references:[reference]).isEmpty)
+            precondition(!Links.review(.apply(demo,to:base),result:exact,notice:"").isEmpty)
+            precondition(Links.write(phrase,to:board,references:[reference]))
+            let html = Links.html(board.data(forType:.html)!)!
+            let rich = NSAttributedString(rtf:board.data(forType:.rtf)!,documentAttributes:nil)!
+            precondition(html.text == "Doc" && html.links.map(\.url) == [exact])
+            precondition(rich.string == "Doc" && Links.attributed(rich).map(\.url) == [exact])
+            precondition(Links.read(board) == phrase)
+        }
+        let longURL = base + String(repeating:"z",count:170) + "#keep"
+        let diff = Links.changes(from:epic+" "+base,to:[epic,next,longURL,epic,next].joined(separator:" "))!
+        precondition(diff.added == [next,longURL] && diff.removed == [base] && diff.repeated == [epic,next])
+        precondition(diff.entries.count == 5 && diff.entries[1].hasSuffix(longURL))
+        precondition(diff.summary == "2 added · 1 removed · 2 repeated")
+        print("PASS • labelled literal and encoded query endings in HTML and RTF, complete link changes.")
         for wrapper in ["“”","‘’","``","''","«»","()","<>","[]"] {
             let quoted = String(wrapper.first!) + epic + String(wrapper.last!)
             precondition(Links.destinations(quoted).map(\.url) == [epic])

@@ -116,7 +116,9 @@ struct CommandList: View {
             }
             HStack(spacing:4) {
                 Text("ACTIONS").subheading()
-                if Provider.current == .claude {
+                if !query.isEmpty {
+                    Text("·  Esc clears the filter first").font(.system(size:11))
+                } else if Provider.current == .claude {
                     Text("·  Writing instructions only · No scripts or tools").font(.system(size:11))
                 }
                 Spacer()
@@ -189,7 +191,7 @@ struct SkillStatus: View {
                 Text("Loading skills…")
             } else {
                 Image(systemName:"exclamationmark.triangle")
-                Text("Skills unavailable. Retry or choose the prompt action.")
+                Text("Skills unavailable. You can still use Ask.")
                 Spacer()
                 Button("Retry",action:retry).buttonStyle(.link)
             }

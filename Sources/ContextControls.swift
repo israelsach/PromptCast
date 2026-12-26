@@ -65,10 +65,13 @@ struct ContextControls: View {
                 Button { choosing = true } label: {
                     HStack(spacing:4) {
                         Image(systemName:"square.grid.2x2")
-                        Text(appLabel)
+                        ViewThatFits(in:.horizontal) {
+                            Text(settings.provider.rawValue + " · " + appLabel).fixedSize()
+                            Text(appLabel).fixedSize()
+                        }
                         Image(systemName:"chevron.down").font(.system(size:8))
-                    }.contextTag(selected:apps,color:Ink.active)
-                }.buttonStyle(.plain).accessibilityLabel("Connected apps, " + (apps ? String(count) + " allowed" : !enabled && remembered > 0 ? "Paused, \(remembered) remembered" : appLabel))
+                    }.contextTag(selected:apps,color:Ink.active).layoutPriority(1)
+                }.buttonStyle(.plain).accessibilityLabel(settings.provider.rawValue + " connected apps, " + (apps ? String(count) + " allowed" : !enabled && remembered > 0 ? "Paused, \(remembered) remembered" : appLabel))
                     .help(!enabled && remembered > 0 ? "App access paused. \(remembered) approvals remembered." : "Choose which connected apps can provide read-only context")
                     .popover(isPresented:$choosing) { ServicePanel(appsOnly:true) { choosing = false } }
                 if !codex {
@@ -118,7 +121,7 @@ struct ContextControls: View {
                     }
                 }
             }
-            if !codex, mode == Transform.asPrompt, choice == nil, let proposal = ClaudePrompt(text,skills:skills,catalogPending:phase != .ready) {
+            if !codex, mode == Transform.asPrompt, choice == nil, let proposal = ClaudePrompt(text,skills:skills,catalogPending:phase == .loading) {
                 skillApproval(proposal)
             }
             if !codex, apps, text.contains("https://"),

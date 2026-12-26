@@ -201,42 +201,81 @@ enum Links {
     private static let pattern = try! NSRegularExpression(pattern:#"(?i)https?://[^\s<>"\u0000-\u001F]+"#)
 
     // Match exact URLs without interpreting the content or making network calls.
-    static func destinations(_ text: String, limit: Int = 256) -> [Link] {
+    static func destinations(_ text: String, limit: Int = 256, references: [Link] = []) -> [Link] {
         let value = text as NSString
+        let known = Set(references.map(\.url))
         var found = [Link]()
         pattern.enumerateMatches(in:text,range:NSRange(location:0,length:value.length)) { match,_,stop in
             guard let match else { return }
             if found.count >= limit { stop.pointee = true; return }
-            guard match.range.length <= 8194 else { return }
-            guard let range = Range(match.range,in:text) else { return }
-            let token = LinkToken.trim(text,range:range)
+            guard match.range.length <= 8196, let range = Range(match.range,in:text) else { return }
+            // Remove only a matching outer delimiter before checking the complete
+            // destination. A literal !, ? or even ) may be part of a query.
+            let raw = String(text[range])
+            let candidate = LinkToken.unwrapped(text,range:range)
+            let token: String
+            if known.contains(candidate) || candidate.contains("?") || candidate.contains("#") {
+                token = candidate
+            } else if known.contains(raw) {
+                token = raw
+            } else {
+                token = LinkToken.trim(text,range:range)
+            }
             let span = NSRange(location:match.range.location,length:token.utf16.count)
             if let link = Link(token,token,range:span) { found.append(link) }
         }
         return found
     }
 
-    static func review(_ input: Transform, result: String, notice: String) -> String {
-        switch input {
-        case .prompt(_,nil): return notice
-        case .prompt(let source,.some), .apply(_,let source):
-            let originals = destinations(source,limit:257).map(\.url)
-            let returned = destinations(result,limit:257).map(\.url)
-            guard originals.count <= 256, returned.count <= 256 else {
-                return "Too many links to verify. Check the result before replacing."
+    struct Changes {
+        var added = [String]()
+        var removed = [String]()
+        var repeated = [String]()
+        var overflow = false
+        var summary: String {
+            if overflow { return "Too many links to verify. Check the full result." }
+            if added.count == 1, removed.isEmpty, repeated.isEmpty {
+                let url = added[0]
+                return "New link added · " + String(url.prefix(100)) + (url.count > 100 ? "…" : "")
             }
-            let before = Dictionary(grouping:originals,by:{$0}).mapValues(\.count)
-            let after = Dictionary(grouping:returned,by:{$0}).mapValues(\.count)
-            if before != after {
-                if let added = returned.first(where:{ before[$0] == nil }) {
-                    let preview = String(added.prefix(100)) + (added.count > 100 ? "…" : "")
-                    let changed = before.contains { after[$0.key] != $0.value }
-                    return (changed ? "Links changed. New destination" : "New link added") + " · " + preview
-                }
-                return "A link was removed, changed or repeated. Check the result before replacing."
-            }
-            return !notice.isEmpty && !SlackLink.inPrompt(source).isEmpty ? notice : ""
+            return "\(added.count) added · \(removed.count) removed · \(repeated.count) repeated"
         }
+        var entries: [String] {
+            added.map { "Added\n" + $0 } + removed.map { "Removed\n" + $0 } + repeated.map { "Repeated\n" + $0 }
+        }
+    }
+
+    static func changes(from source: String, to result: String, references: [Link] = []) -> Changes? {
+        let originals = destinations(source,limit:257,references:references).map(\.url)
+        let returned = destinations(result,limit:257,references:references).map(\.url)
+        guard originals.count <= 256, returned.count <= 256 else { return Changes(overflow:true) }
+        var before = Dictionary(grouping:originals,by:{$0}).mapValues(\.count)
+        var changes = Changes()
+        for url in returned {
+            if let count = before[url] {
+                if count > 0 { before[url] = count - 1 }
+                else { changes.repeated.append(url) }
+            } else {
+                before[url] = 0
+                changes.added.append(url)
+            }
+        }
+        for url in originals where before[url,default:0] > 0 {
+            before[url,default:0] -= 1
+            changes.removed.append(url)
+        }
+        return changes.added.isEmpty && changes.removed.isEmpty && changes.repeated.isEmpty ? nil : changes
+    }
+
+    static func review(_ input: Transform, result: String, notice: String, references: [Link] = []) -> String {
+        inspection(input,result:result,notice:notice,references:references).warning
+    }
+
+    static func inspection(_ input: Transform, result: String, notice: String, references: [Link]) -> (warning: String, changes: Changes?) {
+        guard input.selectedSkill != nil else { return (notice,nil) }
+        if let changes = changes(from:input.sourceText,to:result,references:references) { return (changes.summary,changes) }
+        let warning = !notice.isEmpty && !SlackLink.inPrompt(input.sourceText).isEmpty ? notice : ""
+        return (warning,nil)
     }
 
     // Only collapse a verified title + destination pair in rich formats.
@@ -244,7 +283,7 @@ enum Links {
     static func richText(_ text: String, references: [Link]) -> NSAttributedString {
         let result = NSMutableAttributedString(string:text)
         let input = text as NSString
-        for link in destinations(text).reversed() {
+        for link in destinations(text,references:references).reversed() {
             guard let span = link.range, let url = URL(string:link.url) else { continue }
             var target = span
             if NSMaxRange(span) < input.length, input.character(at:NSMaxRange(span)) == 41 {

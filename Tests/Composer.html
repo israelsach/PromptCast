@@ -21,23 +21,36 @@ body{font:18px system-ui;max-width:680px;margin:10vh auto;color:#132331;backgrou
 </section>
 <script>
 let draft = document.querySelector('#draft'), saved=document.querySelector('#saved'), report=document.querySelector('#events');
-let initial=draft.textContent, pastes=0, changes=0;
+let initial=draft.textContent, pastes=0, changes=0, baseline, savedLinks;
+function destinations(){return [...draft.querySelectorAll('a')].map(a=>a.href)}
+function state(){return JSON.stringify([draft.innerText, destinations()])}
+function remember(){
+  saved.textContent=draft.innerText;
+  savedLinks=destinations();
+}
+function begin(){
+  remember(); baseline=state(); pastes=changes=0; render();
+}
+function restored(){
+  return state()===baseline && JSON.stringify([saved.textContent,savedLinks])===baseline;
+}
 function render(){
   const link=draft.querySelector('a');
-  report.textContent='Paste events '+pastes+' · Accepted changes '+changes+(link?' · Destination '+link.href:'');
+  report.textContent='Paste events '+pastes+' · Accepted changes '+changes+(link?' · Destination '+link.href:'')
+    +(changes && restored()?' · Original draft and links restored':'');
 }
 document.querySelector('#epic').onclick=()=>{
   draft.innerHTML='pls reveiw the <a href="https://issues.example.com/browse/DEMO-123?view=one&amp;tab=two#detail">Delivery epic</a> by friday';
-  saved.textContent=draft.textContent;pastes=changes=0;render();draft.focus();
+  draft.focus();begin();
   window.getSelection().selectAllChildren(draft);
 };
 document.querySelector('#link').onclick=()=>{
   draft.innerHTML='Before | Return only the URL of <a href="https://sample.slack.com/archives/C123/p1234567890123456">the conversation</a> | After';
-  saved.textContent=draft.textContent;pastes=changes=0;render();draft.focus();
+  draft.focus();begin();
   const range=document.createRange();range.setStart(draft.firstChild,9);range.setEndAfter(draft.querySelector("a"));
   const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
 };
-document.querySelector('#reset').onclick=()=>{draft.textContent=saved.textContent=initial;pastes=changes=0;render()};
+document.querySelector('#reset').onclick=()=>{draft.textContent=initial;begin()};
 document.querySelector('#select').onclick=()=>{
   draft.focus();
   const range=document.createRange();
@@ -47,8 +60,8 @@ document.querySelector('#select').onclick=()=>{
 draft.addEventListener('paste', e=>{pastes++; render(); if(document.querySelector('#block').checked)e.preventDefault()});
 draft.addEventListener('input', e=>{
  if(document.querySelector('#block').checked){draft.textContent=saved.textContent;return}
- saved.textContent=draft.innerText;changes++;render();
+ remember();changes++;render();
 });
-saved.textContent=initial;render();
+begin();
 </script>
 </html>

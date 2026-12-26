@@ -47,6 +47,34 @@ extension CodexRun {
             pump()
         }
 
+        let recovery = ServiceRecovery()
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let url = "https://example.org/ref?q=test!"
+        Links.write("Newer copy",to:board)
+        let original = board.changeCount
+        recovery.keep("Discard",references:[])
+        recovery.dismiss()
+        precondition(!recovery.copy(to:board) && original == board.changeCount)
+        recovery.keep("Expires",references:[],seconds:0.045)
+        wait { !recovery.available }
+        precondition(!recovery.copy(to:board) && board.string(forType:.string) == "Newer copy")
+        recovery.keep("Old",references:[],seconds:0.04)
+        recovery.keep("Doc (\(url))",references:[Links.Link("Doc",url)!])
+        pump()
+        precondition(recovery.available && original == board.changeCount)
+        precondition(recovery.copy(to:board) && !recovery.available && !recovery.copy(to:board))
+        precondition(Links.html(board.data(forType:.html)!)!.links.first?.url == url)
+        var event = SelectionAttempt()
+        event.update(.denied,for:event.id)
+        let earlier = event.id
+        event = SelectionAttempt()
+        event.update(.empty,for:earlier)
+        precondition(event.stage == .reading)
+        event.update(.picker,for:event.id)
+        precondition(event.pickerMilliseconds != nil && event.summary.contains("Opened picker"))
+        print("PASS • shortcut attempt isolation and timing, private-board recovery, dismissal, supersession and expiry.")
+
         let settings = ServiceSettings.shared
         let draft = "What is 16 plus 7?"
         let action = QuickAction(text:draft,origin:nil,loader:loader,placement:placement)
@@ -99,12 +127,27 @@ extension CodexRun {
         named.skillChoice = .textOnly
         precondition(!named.needsSkillChoice)
         named.finish()
-        let failed = QuickAction(text:draft,origin:nil,loader:SkillLoader { _,_,_ in throw DraftError("Test") },placement:placement)
+        let failed = QuickAction(text:"Use bullets for the update",origin:nil,loader:SkillLoader { _,_,_ in throw DraftError("Test") },placement:placement)
         failed.show()
         wait { failed.phase == .failed }
         precondition(failed.mode == Transform.asPrompt && CodexRun.submissions == 1)
+        precondition(!failed.needsSkillChoice)
         key(panels()[0],53,"\u{1B}")
         wait { panels().isEmpty }
+        let failedEditor = Editor(loader:SkillLoader { _,_,_ in throw DraftError("Fixture") })
+        failedEditor.start(nil)
+        failedEditor.source = "Use bullets for the update"
+        wait { failedEditor.phase == .failed }
+        precondition(failedEditor.canRun)
+        for explicit in ["$brief draft", "/brief draft", "Use my brief skill"] {
+            failedEditor.source = explicit
+            precondition(!failedEditor.canRun)
+            failedEditor.run()
+            precondition(CodexRun.submissions == 1)
+            failedEditor.skillChoice = .textOnly
+            precondition(failedEditor.canRun)
+        }
+        print("PASS • failed discovery allows ordinary language and still gates explicit skill requests.")
         let missing = QuickAction(text:draft,origin:nil,loader:SkillLoader { _,_,_ in [] },placement:placement)
         missing.show(refineImmediately:true)
         wait { missing.phase == .ready }
@@ -122,10 +165,17 @@ extension CodexRun {
         let chip = panels()[0]
         wait { rewrite.busy && chip.frame.size == Placement.chipSize }
         precondition(CodexRun.submissions == 2 && visible.contains(chip.frame))
-        let changed = "Read https://example.org/new"
+        let changed = "Read https://example.org/new?test=1#note and https://example.net/second"
         CodexRun.reply?(.success(changed))
         wait { rewrite.needsReview && !rewrite.busy }
-        precondition(rewrite.failedResult == changed && rewrite.warning.contains("example.org/new"))
+        precondition(rewrite.failedResult == changed && rewrite.warning.contains("2 added"))
+        precondition(rewrite.linkChanges?.added == ["https://example.org/new?test=1#note","https://example.net/second"])
+        wait { chip.frame.height > 160 }
+        let collapsed = chip.frame.height
+        key(chip,37,"l",command:true)
+        wait { chip.frame.height > collapsed + 100 }
+        key(chip,37,"l",command:true)
+        wait { chip.frame.height == collapsed }
         key(chip,36,"\r")
         precondition(chip.isVisible && rewrite.needsReview && CodexRun.submissions == 2)
         key(chip,53,"\u{1B}")
@@ -140,6 +190,44 @@ extension CodexRun {
         pump()
         precondition(panels().isEmpty && settings.lastReceipt?.skill == "text-refinement (Claude)")
         print("PASS • compact Stop via Esc, cancellation ignores late results, added URL held for approval.")
+
+        let edited = Editor(loader:SkillLoader { _,_,_ in [refinement] })
+        edited.start(nil)
+        wait { edited.phase == .ready }
+        edited.source = "Original https://example.org/one"
+        edited.mode = refinement.id
+        edited.run()
+        CodexRun.reply?(.success(changed))
+        precondition(edited.linkChanges?.added.count == 2 && edited.linkChanges?.removed.count == 1)
+        edited.result = edited.source
+        precondition(edited.linkChanges == nil)
+        edited.result = "Draft"
+        precondition(edited.linkChanges?.removed == ["https://example.org/one"])
+        edited.reset()
+        precondition(edited.linkChanges == nil)
+        print("PASS • editor link review tracks edits and clears with the result.")
+
+        let ordinary = QuickAction(text:"Use bullets for the update",origin:nil,
+                                   loader:SkillLoader { _,_,_ in throw DraftError("Fixture") },placement:placement)
+        let prior = CodexRun.submissions
+        ordinary.show()
+        wait { ordinary.phase == .failed }
+        precondition(CodexRun.submissions == prior)
+        ordinary.submit()
+        precondition(ordinary.busy && CodexRun.submissions == prior+1)
+        ordinary.finish()
+        let handle = NSPanel(contentRect:CGRect(origin:field.origin,size:Placement.chipSize),
+                             styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
+        let view = NSHostingView(rootView:WorkingPet(activity:WorkActivity(),compact:true,stop:{}))
+        handle.contentView = view
+        handle.orderFrontRegardless()
+        pump()
+        for point in [CGPoint(x:23,y:17),CGPoint(x:101,y:14)] {
+            precondition(view.hitTest(point)?.toolTip == "Drag to move")
+        }
+        precondition(view.hitTest(CGPoint(x:144,y:16))?.toolTip != "Drag to move")
+        handle.orderOut(nil)
+        print("PASS • compact nonactivating panel label hit area excludes Stop. Physical displacement remains untested.")
 
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:root,withIntermediateDirectories:false)

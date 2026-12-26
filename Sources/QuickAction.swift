@@ -45,6 +45,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     let origin: Selection?
     let references: [Links.Link]
     @Published var needsReview = false
+    @Published private(set) var linkChanges: Links.Changes?
     @Published var skills: [Skill]
     @Published var mode = "" {
         didSet {
@@ -58,7 +59,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     @Published var skillChoice: ClaudePrompt.Choice?
     var needsSkillChoice: Bool {
         ServiceSettings.shared.provider == .claude && mode == Transform.asPrompt &&
-            skillChoice == nil && ClaudePrompt(text,skills:skills,catalogPending:phase != .ready) != nil
+            skillChoice == nil && ClaudePrompt(text,skills:skills,catalogPending:phase == .loading) != nil
     }
     @Published var phase = SkillLoader.Phase.loading
     private let loader: SkillLoader
@@ -246,9 +247,10 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func receive(_ result: String, request: Transform, notice: String) {
-        let review = Links.review(request,result:result,notice:notice)
-        guard review.isEmpty else {
-            warning = review
+        let review = Links.inspection(request,result:result,notice:notice,references:references)
+        guard review.warning.isEmpty else {
+            warning = review.warning
+            linkChanges = review.changes
             needsReview = true
             failedResult = result
             return
@@ -262,6 +264,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
 
     func apply(_ result: String) {
         needsReview = false
+        linkChanges = nil
         guard let origin else {
             serviceReply = result
             finish()
@@ -291,6 +294,14 @@ private struct QuickView: View {
     @ObservedObject var settings = ServiceSettings.shared
     @AppStorage(ContextOptions.folderKey) private var folderPath = ""
     @State private var query = ""
+
+    private var submitTitle: String {
+        if settings.claudeScope(for:action.text,includeSlack:action.includeSlack) != nil { return "Review context" }
+        if settings.provider == .claude && action.phase == .failed && action.mode == Transform.asPrompt && !action.needsSkillChoice {
+            return "Run without a skill"
+        }
+        return "Run & Replace"
+    }
 
     private func cancel() {
         if action.busy || action.failedResult != nil || query.isEmpty { action.finish() }
@@ -338,7 +349,8 @@ private struct QuickView: View {
                                 choice:$action.skillChoice, text:action.text,mode:action.mode,
                                 skills:action.skills,phase:action.phase)
             }
-            if !action.warning.isEmpty { AlertLine(text:action.warning) }
+            if let changes = action.linkChanges { LinkDisclosure(changes:changes) }
+            else if !action.warning.isEmpty { AlertLine(text:action.warning) }
             if action.missingRefinement {
                 HStack {
                     if !action.skills.isEmpty {
@@ -356,14 +368,18 @@ private struct QuickView: View {
                 }.font(.system(size:12)).padding(.horizontal,16).padding(.bottom,8)
             }
             ActionBar(busy:false) {
-                Button(action:cancel) {
-                    CommandLabel(query.isEmpty || action.failedResult != nil ? "Cancel" : "Clear","esc")
-                }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+                if action.needsReview {
+                    Button(action:cancel) { CommandLabel("Cancel","esc") }
+                        .buttonStyle(LaunchButton()).keyboardShortcut(.cancelAction)
+                } else {
+                    Button(action:cancel) { CommandLabel(query.isEmpty || action.failedResult != nil ? "Cancel" : "Clear","esc") }
+                        .buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
+                }
                 if let result = action.failedResult {
                     Button("Copy result") { if action.copyResult(result) { action.finish() } }.buttonStyle(QuietButton())
-                    Button(action.needsReview ? "Replace anyway" : "Retry replacement") { action.apply(result) }.buttonStyle(LaunchButton())
+                    Button(action.needsReview ? "Replace anyway" : "Retry replacement") { action.apply(result) }.buttonStyle(QuietButton())
                 } else {
-                    Button(action:action.submit) { CommandLabel(settings.claudeScope(for:action.text,includeSlack:action.includeSlack) == nil ? "Run & Replace" : "Review context","↩") }
+                    Button(action:action.submit) { CommandLabel(submitTitle,"↩") }
                         .keyboardShortcut(.defaultAction).buttonStyle(LaunchButton())
                         .disabled(!rows.contains(action.mode) || action.needsSkillChoice)
                         .help(settings.claudeScope(for:action.text,includeSlack:action.includeSlack) != nil ? "Review files and linked app sources before sending anything to Claude." : "Replace the selection with the result from \(settings.provider.rawValue). Your message stays unsent.")

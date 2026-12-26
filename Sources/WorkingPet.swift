@@ -18,7 +18,7 @@ struct WorkingPet: View {
                         Spacer(minLength:0)
                         Text("\(activity.elapsed)s").monospacedDigit().fixedSize()
                     }.font(.system(size:12,weight:.semibold,design:.rounded)).foregroundStyle(.white)
-                }.overlay(DragHandle())
+                }.frame(height:30).overlay(DragHandle()).accessibilityHint("Drag the label to move progress.")
                 stopButton
             }
             .padding(.leading,11).padding(.trailing,3)
@@ -162,8 +162,13 @@ struct WorkingPet: View {
 // Keep drag handling off the Stop button, including in nonactivating panels.
 private struct DragHandle: NSViewRepresentable {
     final class Handle: NSView {
+        override func resetCursorRects() { addCursorRect(bounds,cursor:.openHand) }
         override func mouseDown(with event: NSEvent) { window?.performDrag(with:event) }
     }
-    func makeNSView(context: Context) -> Handle { Handle() }
+    func makeNSView(context: Context) -> Handle {
+        let handle = Handle()
+        handle.toolTip = "Drag to move"
+        return handle
+    }
     func updateNSView(_ view: Handle, context: Context) {}
 }

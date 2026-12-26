@@ -7,6 +7,25 @@ enum LinkToken {
     private static let appPattern = try! NSRegularExpression(
         pattern:#"(?<![\w:/?=&.%-])https://(?:github\.com|docs\.google\.com|[a-zA-Z0-9-]+\.slack\.com)/[^\s<>"()\]]+"#)
 
+    // An outer quote or Markdown wrapper has a definite closing character.
+    // Keep punctuation inside it intact. App reads still use the stricter parser below.
+    static func unwrapped(_ text: String, range: Range<String.Index>) -> String {
+        var token = text[range]
+        var before = range.lowerBound
+        while before > text.startIndex {
+            let index = text.index(before:before)
+            let opening = text[index]
+            let closer = pairs[opening] ?? ["(":")", "[":"]", "{":"}"][opening]
+            guard let closer else { break }
+            var end = token
+            while let last = end.last, last != closer, ".,;:!?".contains(last) { end = end.dropLast() }
+            guard end.last == closer else { break }
+            token = end.dropLast()
+            before = index
+        }
+        return String(token)
+    }
+
     static func trim(_ text: String, range: Range<String.Index>) -> String {
         var token = String(text[range])
         var balance = token.reduce(0) { $0 + ($1 == "(" ? 1 : $1 == ")" ? -1 : 0) }
