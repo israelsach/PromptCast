@@ -7,22 +7,29 @@ struct SlackLink: Hashable {
     let parent: String
 
     private static let pattern = try! NSRegularExpression(
-        pattern: #"(?<![\w:/?=&.%-])https://[A-Za-z0-9-]+\.slack\.com/archives/([CDG][A-Z0-9]{2,24})/p([0-9]{16})(?:\?([^\s<>"()\]]*))?(?=$|[\s<>"')\],.!;:])"#)
+        pattern: #"^https://[A-Za-z0-9-]+\.slack\.com/archives/([CDG][A-Z0-9]{2,24})/p([0-9]{16})(?:\?([^\s<>"()\]]*))?$"#)
+
+    static func permalink(_ token: String) -> Self? {
+        let input = token as NSString
+        guard let match = pattern.firstMatch(in:token,range:NSRange(location:0,length:input.length)),
+              let parts = URLComponents(string:token) else { return nil }
+        let channel = input.substring(with:match.range(at:1))
+        let digits = input.substring(with:match.range(at:2))
+        let stamp = String(digits.prefix(10)) + "." + digits.suffix(6)
+        let parents = (parts.queryItems ?? []).filter { $0.name == "thread_ts" }
+        guard parents.isEmpty || (parents.count == 1 && parents[0].value != nil) else { return nil }
+        let thread = parents.first?.value ?? stamp
+        guard thread.range(of:#"^[0-9]{10}\.[0-9]{6}$"#,options:.regularExpression) != nil, thread <= stamp else { return nil }
+        return Self(channel:channel,timestamp:stamp,parent:thread)
+    }
 
     static func inPrompt(_ text: String) -> [SlackLink] {
-        guard text.utf8.count < 256_000, text.contains(".slack.com/archives/") else { return [] }
-        let input = text as NSString
-        var links: [SlackLink] = []
-        var seen = Set<SlackLink>()
-        for match in pattern.matches(in: text, range: NSRange(location: 0, length: input.length)) {
-            let channel = input.substring(with: match.range(at: 1))
-            let digits = input.substring(with: match.range(at: 2))
-            let stamp = String(digits.prefix(10)) + "." + digits.suffix(6)
-            let parts = URLComponents(string: input.substring(with: match.range))
-            let thread = parts?.queryItems?.first(where: { $0.name == "thread_ts" })?.value ?? stamp
-            guard thread.range(of: #"^[0-9]{10}\.[0-9]{6}$"#, options: .regularExpression) != nil, thread <= stamp else { continue }
-            let link = SlackLink(channel: channel, timestamp: stamp, parent: thread)
-            if seen.insert(link).inserted { links.append(link) }
+        guard text.contains(".slack.com/archives/") else { return [] }
+        var links = [Self]()
+        var seen = Set<Self>()
+        LinkToken.appCandidates(in:text) { token in
+            if let link = permalink(token), seen.insert(link).inserted { links.append(link) }
+            return true
         }
         return links
     }

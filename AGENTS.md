@@ -7,7 +7,7 @@ PromptCast is a single native macOS application built with SwiftUI and AppKit. R
 | Area | Files under Sources/ |
 | --- | --- |
 | Menu bar, Services, shortcut | main.swift, Shortcut.swift |
-| Selection capture, verification, paste and fallback | Selection.swift, Replacement.swift, Links.swift |
+| Selection capture, verification, paste and fallback | Selection.swift, Replacement.swift, Links.swift, LinkToken.swift |
 | Compact picker, action search, placement | QuickAction.swift, Commands.swift, ActionSearch.swift, Placement.swift |
 | Editor, styling, progress pet, icon | Editor.swift, Appearance.swift, WorkingPet.swift, Brand.swift |
 | CLI, prompts and skill discovery | Transform.swift, Provider.swift, Context.swift, ClaudeSkills.swift |

@@ -93,19 +93,14 @@ struct ClaudeAppLink: Hashable, Identifiable {
         }
     }
 
-    private static let urlPattern = try! NSRegularExpression(
-        pattern:#"(?<![\w:/?=&.%-])https://(?:github\.com|docs\.google\.com|[a-zA-Z0-9-]+\.slack\.com)/[^\s<>"()\]]+"#)
     static func inPrompt(_ text: String, allowed: Set<ClaudeApp>) -> [Self] {
-        guard !allowed.isEmpty, text.utf8.count < 256_000, text.contains("https://") else { return [] }
-        let span = NSRange(text.startIndex...,in:text)
+        guard !allowed.isEmpty else { return [] }
         var links = [Self]()
-        urlPattern.enumerateMatches(in:text,range:span) { match,_,stop in
-            guard let match, match.range.length <= 2048, let range = Range(match.range,in:text) else { return }
-            var token = String(text[range])
-            while let end = token.last, ".,!;:'".contains(end) { token.removeLast() }
-            guard let link = Self(token), allowed.contains(link.app), !links.contains(where:{ $0.label == link.label }) else { return }
-            links.append(link)
-            if links.count == 5 { stop.pointee = true }
+        LinkToken.appCandidates(in:text) { token in
+            if let link = Self(token), allowed.contains(link.app), !links.contains(where:{ $0.label == link.label }) {
+                links.append(link)
+            }
+            return links.count < 5
         }
         return links
     }
@@ -125,7 +120,7 @@ struct ClaudeAppLink: Hashable, Identifiable {
         } else {
             guard host.range(of:#"^[a-z0-9-]{1,63}\.slack\.com$"#,options:.regularExpression) != nil,
                   path.range(of:#"^/archives/[CDG][A-Z0-9]{2,24}/p[0-9]{16}$"#,options:.regularExpression) != nil,
-                  let link = SlackLink.inPrompt(token).first else { return nil }
+                  let link = SlackLink.permalink(token) else { return nil }
             target = .slack(workspace:host,message:link)
         }
     }

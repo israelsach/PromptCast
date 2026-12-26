@@ -30,6 +30,22 @@ import Foundation
         let slack = "https://space.slack.com/archives/C123456/p1700000000123456"
         let reply = slack + "?thread_ts=1699999999.100000&cid=C123456"
         precondition(ClaudeAppLink.inPrompt(slack + " " + reply,allowed:all).count == 1)
+        let sample = "https://github.com/github/spec-kit/pull/1"
+        for url in [sample,issue,document,reply,slack] {
+            let expected = ClaudeAppLink.inPrompt(url,allowed:all)
+            precondition(expected.count == 1)
+            for pair in ["“”","‘’","``","''","«»","()","<>","[]"] {
+                let quoted = "Read " + String(pair.first!) + url + String(pair.last!) + "."
+                precondition(ClaudeAppLink.inPrompt(quoted,allowed:all) == expected,quoted)
+                precondition(ClaudeAppLink.inPrompt(quoted,allowed:[]).isEmpty)
+                if url.contains(".slack.com") { precondition(SlackLink.inPrompt(quoted) == SlackLink.inPrompt(url)) }
+            }
+        }
+        precondition(ClaudeAppLink.inPrompt("“" + sample + "”/files",allowed:all).isEmpty)
+        precondition(ClaudeAppLink.inPrompt("“" + sample + "‘",allowed:all).isEmpty)
+        precondition(ClaudeAppLink.inPrompt("“" + reply + "&thread_ts=1699999999.100000”",allowed:all).isEmpty)
+        precondition(ClaudeAppLink.inPrompt("“" + sample + "#issuecomment-42”",allowed:all) == ClaudeAppLink.inPrompt(sample,allowed:all))
+        print("PASS • quoted GitHub, Docs and Slack targets, opt-outs, backticks and invalid suffixes.")
         let selection = "Summarize (\(issue)), \(issue) \(pull). \(document) \(slack)"
         let links = ClaudeAppLink.inPrompt(selection,allowed:all)
         precondition(links.map(\.app) == [.github,.github,.docs,.slack])
@@ -41,6 +57,7 @@ import Foundation
                      "https://docs.google.com/document/d/ABCxyz-12345/export",slack+"/bad",slack+"?thread_ts=bad",
                      "https://space.slack.com.evil/archives/C123/p1700000000123456"] {
             precondition(ClaudeAppLink.inPrompt(text,allowed:all).isEmpty)
+            precondition(ClaudeAppLink.inPrompt("“" + text + "”",allowed:all).isEmpty)
         }
         precondition(ClaudeAppLink.inPrompt((1...10).map { issue+String($0) }.joined(separator:" "),allowed:all).count == 5)
         print("PASS • exact HTTPS targets, deduplication, opt-outs, link cap and rejected lookalikes.")

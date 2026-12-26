@@ -186,6 +186,7 @@ struct EditorView: View {
     @AppStorage(ContextOptions.folderKey) private var folderPath = ""
     @FocusState private var focus: Field?
     @State private var browsing = false
+    @State private var showAccessHelp = false
     @State private var candidate = ""
     @State private var query = ""
     enum Field { case source, output }
@@ -210,6 +211,24 @@ struct EditorView: View {
             HStack {
                 ProviderButton().disabled(editor.busy || preview || editor.review != nil)
                 Spacer()
+                if !editor.trusted {
+                    Button { showAccessHelp = true } label: {
+                        Image(systemName:"exclamationmark.circle")
+                            .foregroundStyle(Ink.coral).frame(width:24,height:28).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel("Selection access unavailable. Show Services alternatives.")
+                        .help("Selection access off. Use right-click Services in supported apps.")
+                        .popover(isPresented:$showAccessHelp) {
+                            VStack(alignment:.leading,spacing:9) {
+                                Text("Use selected text").font(.headline)
+                                Text("Right-click selected text in a supported app and choose Services → Rewrite with PromptCast.")
+                                Text("Refine Text with PromptCast requires an enabled text-refinement skill.").foregroundStyle(.secondary)
+                                Button("Enable selection access…") {
+                                    showAccessHelp = false
+                                    editor.requestAccess()
+                                }
+                            }.font(.system(size:13)).frame(width:265,alignment:.leading).padding(16)
+                        }
+                }
                 Button(action:editor.changeShortcut) {
                     HStack(spacing:7) {
                         Image(systemName:"keyboard")

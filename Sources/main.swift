@@ -71,14 +71,17 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
             let trigger = clicked ? mouse : NSPoint(x:frame.maxX - 66,y:frame.minY + 24)
             let placement = (editor.target == nil ? nil : editorAnchor)
                 ?? Placement(anchor:CGRect(x:trigger.x-1,y:trigger.y-22,width:2,height:44), visible:area)
-            let progress = NSHostingView(rootView: WorkingPet(activity:activity) { [weak self] in self?.editor.cancel() })
+            let progressFrame = placement.petFrame
+            let progress = NSHostingView(rootView: WorkingPet(activity:activity,compact:progressFrame.size == Placement.chipSize) {
+                [weak self] in self?.editor.cancel()
+            })
             progress.sizingOptions = []
             window.contentView = progress
             window.contentMinSize = .zero
             window.styleMask = .borderless
             window.title = "PromptCast"
             window.hasShadow = false
-            window.setFrame(NSRect(origin:placement.petOrigin(),size:WorkingPet.size),display:true)
+            window.setFrame(progressFrame,display:true)
         } else if !busy, let saved = savedEditor {
             savedEditor = nil
             window.styleMask = saved.style

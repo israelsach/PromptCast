@@ -12,7 +12,7 @@ import AppKit
             let frame = CGRect(origin:high.origin(for:size),size:size)
             precondition(frame.maxY == selection.minY-10 && frame.midX == selection.midX)
         }
-        let near = CGRect(origin:high.petOrigin(),size:pet)
+        let near = high.petFrame
         precondition(near.minX + Placement.catCenter == selection.midX && near.maxY <= selection.minY - 7)
         let low = Placement(anchor:CGRect(x:1420,y:40,width:10,height:20),visible:screen)
         precondition(low.origin(for:picker).y == 70)
@@ -22,7 +22,7 @@ import AppKit
         let left = Placement(anchor:external,visible:second)
         let tall = Placement(anchor:CGRect(x:820,y:5,width:180,height:885),visible:screen)
         for placement in [low,high,left,tall,Placement(anchor:CGRect(x:0,y:0,width:0,height:0),visible:screen)] {
-            let progress = CGRect(origin:placement.petOrigin(),size:pet)
+            let progress = placement.petFrame
             precondition(placement.visible.contains(progress) && !progress.intersects(placement.anchor))
             for size in [picker,pet,CGSize(width:516,height:410)] {
                 let frame = CGRect(origin:placement.origin(for:size),size:size)
@@ -38,13 +38,28 @@ import AppKit
                 for bounds in [draft,chip,partial,partial.offsetBy(dx:0,dy:-24)] {
                     for composer in [nil,field] as [CGRect?] {
                         let location = Placement(anchor:bounds,visible:display,composer:composer)
-                        let frame = CGRect(origin:location.petOrigin(),size:pet)
+                        let frame = location.petFrame
                         precondition(location.visible.contains(frame) && !frame.intersects(draft))
                         if let composer { precondition(!frame.intersects(composer)) }
                     }
                 }
             }
         }
+        let fullScreen = CGRect(x:0,y:0,width:1280,height:800)
+        for height: CGFloat in [42,120,400,690,770] {
+            let field = CGRect(x:20,y:(800-height)/2,width:1240,height:height)
+            let line = CGRect(x:25,y:field.maxY-24,width:1190,height:22)
+            for bounds in [line,CGRect(origin:CGPoint(x:640,y:400),size:.zero),field] {
+                let placement = Placement(anchor:bounds,visible:fullScreen,composer:field)
+                let frame = placement.petFrame
+                precondition(placement.visible.contains(frame))
+                if height <= 690 { precondition(!frame.intersects(field)) }
+                if height == 770 && bounds == field {
+                    precondition(frame.size == Placement.chipSize)
+                } else { precondition(!frame.intersects(bounds)) }
+            }
+        }
+        print("PASS • 15 large-field layouts, compact progress when full pet would overlap.")
         print("PASS • wrapped draft, missing bounds and partial lines on two displays.")
         print("PASS • selection placement, pointer fallback, multiple displays, edges and pet resizing.")
         let board = NSPasteboard.withUniqueName()
@@ -99,6 +114,23 @@ import AppKit
         let next = "https://issues.example.com/browse/DEMO-124?view=all#release"
         let anchor = "<a href='\(epic.replacingOccurrences(of:"&",with:"&amp;"))'>Delivery epic</a>"
         let demo = Skill(id:"example",file:URL(fileURLWithPath:#filePath))
+        for wrapper in ["“”","‘’","``","''","«»","()","<>","[]"] {
+            let quoted = String(wrapper.first!) + epic + String(wrapper.last!)
+            precondition(Links.destinations(quoted).map(\.url) == [epic])
+            precondition(Links.attributed(Links.richText(quoted,references:[])).map(\.url) == [epic])
+        }
+        for edit in [Transform.apply(demo,to:epic),.prompt(epic,skill:demo)] {
+            let warning = Links.review(edit,result:epic + " " + next,notice:"")
+            precondition(warning.contains("New link added") && warning.contains(next))
+            precondition(!Links.review(edit,result:epic+" "+epic,notice:"").isEmpty)
+            precondition(Links.review(edit,result:"“"+epic+"”",notice:"").isEmpty)
+        }
+        precondition(!Links.review(.apply(demo,to:"draft"),result:next,notice:"").isEmpty)
+        precondition(Links.review(.prompt("Find a link"),result:next,notice:"").isEmpty)
+        precondition(Links.review(.apply(demo,to:epic+" "+next),result:next+" "+epic,notice:"").isEmpty)
+        let many = Array(repeating:epic,count:256).joined(separator:" ")
+        precondition(!Links.review(.apply(demo,to:many),result:many+" "+next,notice:"").isEmpty)
+        print("PASS • new, repeated and reordered URLs, plain questions, quoted rich text and link overflow.")
         for label in ["Delivery epic","DEMO-123",epic] {
             let input = "Attached epic: " + label
             board.clearContents()

@@ -121,6 +121,11 @@ struct ContextControls: View {
             if !codex, mode == Transform.asPrompt, choice == nil, let proposal = ClaudePrompt(text,skills:skills,catalogPending:phase != .ready) {
                 skillApproval(proposal)
             }
+            if !codex, apps, text.contains("https://"),
+               ClaudeAppLink.inPrompt(text,allowed:settings.claudeApps.effective).isEmpty {
+                Text("No supported links for approved apps. URLs stay in your prompt.")
+                    .font(.system(size:12)).foregroundStyle(Ink.secondary)
+            }
             if screen || ((!apps || !slack || !allowSlack) && !SlackLink.inPrompt(text).isEmpty) {
                 Text(screen ? settings.provider.rawValue + " will receive a screenshot of your main display." : "Slack links are included as text only.")
                     .font(.system(size:12)).foregroundStyle(screen ? Ink.coral : Ink.secondary)
@@ -152,7 +157,7 @@ struct ContextControls: View {
                 }
             }
             Button { choice = .textOnly } label: {
-                Text("Skip skill").contextTag(selected:false,color:Ink.secondary)
+                Text(phase == .failed ? "Continue as plain text" : "Skip skill").contextTag(selected:false,color:Ink.secondary)
             }.fixedSize().keyboardShortcut("0",modifiers:.command)
                 .help("Send the original prompt without attaching any skill instructions.")
         }

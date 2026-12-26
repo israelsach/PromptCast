@@ -38,7 +38,7 @@ open "$HOME/Applications/PromptCast.app"
 
 **First run** — Click the provider name in the editor or choose **AI Service & Apps…** from the menu bar. Use **Sign in…** to start the official CLI login in Terminal. Finish it there, then click **Refresh**. Select a signed-in service. PromptCast stores the service choice locally and never asks for your password or copies credentials.
 
-Choose **Enable Selection Access…** in the menu bar for the global shortcut. In a disposable document, try one of the prompts above with apps, personal style and **Full screen** off and no folder selected. You can also right-click selected text and choose **Services → Rewrite with PromptCast** in supported apps, or open the full editor to preview an answer.
+Choose **Enable Selection Access…** in the menu bar for the global shortcut. If access is missing, the warning icon beside the shortcut explains how to use Services, even with an open draft. In a disposable document, try one of the prompts above with apps, personal style and **Full screen** off and no folder selected. You can also right-click selected text and choose **Services → Rewrite with PromptCast** in supported apps, or open the full editor to preview an answer.
 
 **Your skills** — The default installation leaves your skills untouched. Codex lists enabled personal, project and plugin skills through its CLI. Claude mode lists local writing skills from `~/.claude/skills` (or the configured Claude directory), `~/.agents/skills` and supported user plugins. The source labels **Claude**, **Agents** and **plugin@marketplace** distinguish skills with the same name. Hover over a skill in the picker to see its file path. PromptCast reads the selected skill’s own `SKILL.md` when you run it. The app does not bundle the repository example or use it as a fallback.
 
@@ -62,9 +62,9 @@ PromptCast places the picker near your selected words. It uses the pointer when 
 
 **Ask Codex** or **Ask Claude** is selected as soon as the picker opens. Press Return to use the selection as a prompt, even while skills load. Search text stays in place when the list arrives. If discovery fails, you can still use Ask or choose **Retry**. The dedicated Refine service still waits for Text Refinement and never runs Ask automatically.
 
-In Claude mode, a possible skill request such as “Use brief” waits for the list or an explicit **Skip skill**. When the list arrives, a matching name requires confirmation. Ordinary instructions such as “Use bullets” work directly when there is no skill by that name.
+In Claude mode, a possible skill request such as “Use brief” waits for the list or an explicit **Skip skill**. If discovery fails, **Continue as plain text** lets you select the original prompt without attaching a skill. When the list arrives, a matching name requires confirmation. Ordinary instructions such as “Use bullets” work directly when there is no skill by that name.
 
-While the service works, a typing cat floats without a panel background outside the text field when space permits, near the selection or by the editor’s action button. If only a pointer position is available, the cat moves to the opposite edge of the display. The label shows the provider, elapsed seconds and current activity. It can show loading skills, connecting, checking apps, thinking or writing when those events are available. During quieter periods it shows **Working**. It never displays reasoning text, partial drafts or tool arguments. Click **×** or press **Esc** while the pet has focus to stop. The editor returns to its previous size when the request ends. The animation respects the macOS Reduce Motion setting.
+While the service works, a typing cat floats without a panel background outside the text field when space permits, near the selection or by the editor’s action button. If only a pointer position is available, the cat moves to the opposite edge of the display. The label shows the provider, elapsed seconds and current activity. It can show loading skills, connecting, checking apps, thinking or writing when those events are available. During quieter periods it shows **Working**. It never displays reasoning text, partial drafts or tool arguments. Click **×** or press **Esc** while the pet has focus to stop. When the full pet cannot fit beside a large selection, a smaller progress control shows the stage, time and Stop button. Drag its label to move it. A selection covering nearly the entire display can still overlap this control. The editor returns to its previous size when the request ends. The animation respects the macOS Reduce Motion setting.
 
 ## Personal style and project files in Claude
 
@@ -91,9 +91,9 @@ Choose Claude and open **Apps off** or **AI Service & Apps**. App access starts 
 
 Use clients approved by your organization. **Setup** opens the relevant documentation. **Refresh** checks for executables in `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin` and `~/.slack/bin`. Installed means the command was found. Access is tested when you fetch. A Finder launch may lack settings available in a Terminal session. Never paste credentials into a prompt. These clients use their own account and logging settings.
 
-1. Include an HTTPS link in the selection or editor. For example, ask “What changed in https://github.com/github/spec-kit/pull/1?” Up to five distinct supported links appear in **Review context**. You can switch off **Slack link** for one request.
+1. Include an HTTPS link in the selection or editor. For example, ask “What changed in https://github.com/github/spec-kit/pull/1?” Surrounding smart quotes and matching backticks are accepted. Up to five distinct supported links appear in **Review context**. Unsupported links remain ordinary text. You can switch off **Slack link** for one request.
 2. Choose **Fetch** beside an item to read it through its client. PromptCast checks the Slack workspace before requesting a message. It does not search chats, follow links inside results or send your draft to the app. You can stop a fetch or continue without a failed source.
-3. Inspect the excerpt, then check it to share with Claude. Each app excerpt starts unchecked and contains up to 4,000 characters of source text. The three-source limit includes personal style and project files. Select **Preview** or **Run & Replace**. With **No sources**, only the original input, any chosen skill and an optional screenshot are sent. The original input still includes its links.
+3. Inspect the excerpt, then check it to share with Claude. Each app excerpt starts unchecked and contains up to 4,000 characters of source text. The three-source limit includes personal style and project files. Select **Preview** or **Run & Replace**. With **No excerpts attached**, only the original input, any chosen skill and an optional screenshot are sent. The original input still includes its links.
 4. Check **AI Service & Apps** after a successful run to see which apps contributed excerpts. Each new request requires a fresh fetch and review. This works for Ask Claude and both ways of choosing a skill.
 
 ## Connected apps and folder context in Codex
@@ -115,7 +115,7 @@ Every Codex action starts a fresh writing thread, even with apps off. PromptCast
 Select text in an editable field and right-click it. In apps that expose macOS **Services**, you can choose either action. Some apps also list **Services** under the app name in the menu bar.
 
 - **Rewrite with PromptCast** opens the picker. Use the selected text as your prompt or choose one of your skills. Check **Full screen** if you want to share the main display with the selected service for that request.
-- **Refine Text with PromptCast** uses your `text-refinement` skill immediately unless Claude context is enabled, in which case it opens the same review first. It returns the rewrite to the same field. This action never attaches a screenshot.
+- **Refine Text with PromptCast** uses your `text-refinement` skill immediately unless Claude context is enabled, in which case it opens the same review first. It returns the rewrite to the same field. This action never attaches a screenshot. If the skill is missing, the picker names the active provider. Choose another installed skill or switch to Ask, then confirm your choice. No substitute runs automatically.
 
 The app passes selected text to PromptCast and receives the result through a dedicated Services pasteboard. Services works without Accessibility permission and has a 165-second limit including time to choose an action. If an app has its own context menu without Services, use the PromptCast keyboard shortcut.
 
@@ -123,7 +123,7 @@ The app passes selected text to PromptCast and receives the result through a ded
 
 PromptCast passes HTTP and HTTPS destinations alongside the displayed link text. Check the preview for the URL before you run. PromptCast uses macOS link attributes and, in Slack, can issue Copy to recover a message link from the selected text. This can update the clipboard even if you cancel. Services and **Use clipboard** also accept rich text and HTML. When the source provides only a label, PromptCast cannot infer its URL.
 
-PromptCast offers rich text with clickable links and a plain version with the full URLs. The receiving app chooses the format. For a skill that changes, removes or repeats a detected URL, the picker shows the result first. Choose **Replace anyway** for an intentional change, copy the result or cancel. Preserving links requires no app connection or page fetch.
+PromptCast offers rich text with clickable links and a plain version with the full URLs. The receiving app chooses the format. For a direct or named skill that adds, changes, removes or repeats a detected URL, the picker shows the result first. A new destination gets a short preview. Check the full URL in the result before approving it. Ordinary Ask prompts can return new links directly. Choose **Replace anyway** for an intentional change, copy the result or cancel. Preserving links requires no app connection or page fetch.
 
 ### Ask about a linked Slack message
 

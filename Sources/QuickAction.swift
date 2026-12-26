@@ -47,7 +47,12 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     @Published var needsReview = false
     @Published var skills: [Skill]
     @Published var mode = "" {
-        didSet { if oldValue != mode { skillChoice = nil } }
+        didSet {
+            if oldValue != mode {
+                skillChoice = nil
+                if missingRefinement { missingRefinement = false; warning = "" }
+            }
+        }
     }
     @Published var review: ClaudeReview?
     @Published var skillChoice: ClaudePrompt.Choice?
@@ -66,12 +71,14 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
     @Published var warning = ""
+    @Published private(set) var missingRefinement = false
     @Published var failedResult: String?
     @Published var includeScreen = false
     @Published var includeSlack = true
     private var job: CodexRun?
     private var insertion: Task<Void, Never>?
-    private var placement: Placement?
+    private let placement: Placement?
+    var compactProgress: Bool { placement?.petFrame.size == Placement.chipSize }
     private var panel: NSPanel!
     private var serviceReply: String?
     var onFinish: () -> Void = {}
@@ -97,6 +104,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
         phase = .loading
         // Keep Ask stable as rows arrive. The dedicated Refine service must
         // never turn an unavailable writing skill into a prompt request.
+        missingRefinement = false
         mode = refineImmediately ? "" : Transform.asPrompt
         warning = ""
         loader.load(settings.provider,settings.folder) { [weak self] outcome in
@@ -111,7 +119,8 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
                 self.phase = .ready
                 if refineImmediately, self.mode.isEmpty, !self.busy {
                     guard skills.contains(where:{ $0.id == "text-refinement" }) else {
-                        self.warning = "Text Refinement is missing. Choose an action or cancel."
+                        self.missingRefinement = true
+                        self.warning = "Refine requires an enabled text-refinement skill in " + settings.provider.rawValue + "."
                         return
                     }
                     self.mode = "text-refinement"
@@ -150,8 +159,8 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     private func reposition() {
         guard let panel, let placement else { return }
         // Wait for the hosting view to finish shrinking before moving the pet.
-        if busy && panel.frame.size != Placement.petSize { return }
-        let point = busy ? placement.petOrigin() : placement.origin(for:panel.frame.size)
+        if busy && panel.frame.size != placement.petFrame.size { return }
+        let point = busy ? placement.petFrame.origin : placement.origin(for:panel.frame.size)
         if panel.frame.origin != point { panel.setFrameOrigin(point) }
     }
 
@@ -290,7 +299,7 @@ private struct QuickView: View {
 
     var body: some View {
         if action.busy {
-            WorkingPet(activity:action.activity, stop:action.finish)
+            WorkingPet(activity:action.activity, compact:action.compactProgress, stop:action.finish)
         } else if let review = action.review {
             ClaudeReviewView(review:review,screen:action.includeScreen,compact:true,
                              back:{ action.review = nil },approve:action.approve)
@@ -330,6 +339,22 @@ private struct QuickView: View {
                                 skills:action.skills,phase:action.phase)
             }
             if !action.warning.isEmpty { AlertLine(text:action.warning) }
+            if action.missingRefinement {
+                HStack {
+                    if !action.skills.isEmpty {
+                        Menu("Choose another skill") {
+                            ForEach(action.skills) { skill in
+                                Button(Commands.title(skill.id)) { query = ""; action.mode = skill.id }
+                            }
+                        }.fixedSize()
+                    }
+                    Spacer()
+                    Button(settings.provider.ask + " instead") {
+                        query = ""
+                        action.mode = Transform.asPrompt
+                    }.buttonStyle(QuietButton()).help("Select Ask without submitting your text.")
+                }.font(.system(size:12)).padding(.horizontal,16).padding(.bottom,8)
+            }
             ActionBar(busy:false) {
                 Button(action:cancel) {
                     CommandLabel(query.isEmpty || action.failedResult != nil ? "Cancel" : "Clear","esc")

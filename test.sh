@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "${0:A:h}"
 mkdir -p .build
-core=(Sources/ClaudeApps.swift Sources/Provider.swift Sources/ClaudeSkills.swift Sources/ClaudeContext.swift Sources/Transform.swift Sources/Slack.swift Sources/Context.swift Sources/FolderReader.swift)
+core=(Sources/LinkToken.swift Sources/ClaudeApps.swift Sources/Provider.swift Sources/ClaudeSkills.swift Sources/ClaudeContext.swift Sources/Transform.swift Sources/Slack.swift Sources/Context.swift Sources/FolderReader.swift)
 swiftc -I "$(xcrun --sdk macosx --show-sdk-path)/usr/include/libxml2" -swift-version 5 Sources/Links.swift "${core[@]}" Sources/Selection.swift Sources/Placement.swift Sources/Replacement.swift Tests/SelectionTest.swift -o .build/test-selection
 .build/test-selection
 swiftc -swift-version 5 "${core[@]}" Sources/ActionSearch.swift Tests/Test.swift -o .build/test
@@ -27,5 +27,6 @@ if [[ "${1:-}" == "--ui" ]]; then
     ui=(Sources/*.swift)
     ui=("${(@)ui:#Sources/main.swift}")
     swiftc -I "$(xcrun --sdk macosx --show-sdk-path)/usr/include/libxml2" -swift-version 5 -target "$(uname -m)-apple-macosx14.0" "${(@)ui:#Sources/Screenshot.swift}" Tests/PickerTest.swift -o .build/test-picker
+    .build/test-picker -PromptCastProvider Codex -PromptCastUseApps NO -DraftKeyContextFolder ""
     .build/test-picker -PromptCastProvider Claude -PromptCastClaudeGuidance NO -PromptCastClaudeUseApps NO -PromptCastClaudeFolder ""
 fi

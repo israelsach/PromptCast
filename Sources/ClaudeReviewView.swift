@@ -148,6 +148,10 @@ struct ClaudeReviewView: View {
                         .fontWeight(.semibold).foregroundStyle(Ink.accent).fixedSize()
                         .accessibilityLabel(compact ? "Press Command Return to run" : "Press Command Return to preview")
                 }.font(.system(size:12))
+                if review.input.sourceText.contains("https://") || review.input.sourceText.contains("http://") {
+                    Text("URLs stay in the input. Only listed links can be fetched here.")
+                        .font(.caption).foregroundStyle(Ink.secondary)
+                }
                 if review.scope.folder != nil {
                     HStack {
                         TextField("Search folder by keyword or filename",text:$search)
@@ -174,7 +178,7 @@ struct ClaudeReviewView: View {
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading).padding(12)
             }.frame(minHeight:136,maxHeight:compact ? 202 : .infinity)
-            ActionBar(busy:false,label:selection.checked.isEmpty ? "No sources" : "\(selection.checked.count) of \(ClaudeScope.ReviewSelection.limit) selected") {
+            ActionBar(busy:false,label:selection.checked.isEmpty ? "No excerpts attached" : "\(selection.checked.count) of \(ClaudeScope.ReviewSelection.limit) selected") {
                 Button(action:back) { CommandLabel("Back","esc") }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
                 Button {
                     guard !submitted else { return }

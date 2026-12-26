@@ -8,7 +8,7 @@ extension CodexRun {
     @MainActor static var reply: ((Result<String,Error>) -> Void)?
     @MainActor func start(_ request: Transform, includeScreen: Bool, includeSlack: Bool, options: ContextOptions,
                           completion: @escaping (Result<String,Error>) -> Void) {
-        precondition(!includeScreen && options.provider == .claude)
+        precondition(!includeScreen && options.provider == Provider.current)
         Self.submissions += 1
         if let skill = request.selectedSkill { loadedSkills = [skill] }
         recordReviewedSources(options.claudeSources)
@@ -20,7 +20,7 @@ extension CodexRun {
     @MainActor static func main() throws {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.accessory)
-        precondition(Provider.current == .claude)
+        let provider = Provider.current
         let visible = NSScreen.main!.visibleFrame
         let field = CGRect(x:visible.midX-240,y:visible.midY-120,width:480,height:145)
         let anchor = field.insetBy(dx:18,dy:28)
@@ -70,8 +70,11 @@ extension CodexRun {
         precondition(action.mode == Transform.asPrompt && CodexRun.submissions == 1)
         CodexRun.reply?(.success("23"))
         pump()
-        precondition(panels().isEmpty && settings.lastReceipt?.counts == "0 files · 0 app excerpts")
-        print("PASS • one picker and one submission during discovery, pet outside multiline field. Picker \(shown) ms, keyboard ready \(ready) ms, simulated completion \(elapsed()) ms.")
+        let counts = provider == .claude ? "0 files · 0 app excerpts" : "0 files · 0 apps"
+        precondition(panels().isEmpty && settings.lastReceipt?.counts == counts)
+        print("PASS • \(provider.ask), one picker and one submission during discovery, pet outside multiline field. Picker \(shown) ms, keyboard ready \(ready) ms, simulated completion \(elapsed()) ms.")
+
+        if provider == .codex { return }
 
         let filtered = QuickAction(text:draft,origin:nil,loader:loader,placement:placement)
         filtered.show()
@@ -106,8 +109,37 @@ extension CodexRun {
         missing.show(refineImmediately:true)
         wait { missing.phase == .ready }
         precondition(missing.mode.isEmpty && !missing.warning.isEmpty && CodexRun.submissions == 1)
+        precondition(missing.missingRefinement && missing.warning.contains("Claude"))
+        missing.mode = Transform.asPrompt
+        precondition(!missing.missingRefinement && missing.warning.isEmpty && CodexRun.submissions == 1)
         missing.finish()
         print("PASS • pending search, named skill consent, explicit skip and missing immediate Refine skill.")
+
+        let crowded = Placement(anchor:visible,visible:visible,composer:visible)
+        let rewrite = QuickAction(text:"Synthetic draft",origin:nil,
+                                  loader:SkillLoader { _,_,_ in [refinement] },placement:crowded)
+        rewrite.show(refineImmediately:true)
+        let chip = panels()[0]
+        wait { rewrite.busy && chip.frame.size == Placement.chipSize }
+        precondition(CodexRun.submissions == 2 && visible.contains(chip.frame))
+        let changed = "Read https://example.org/new"
+        CodexRun.reply?(.success(changed))
+        wait { rewrite.needsReview && !rewrite.busy }
+        precondition(rewrite.failedResult == changed && rewrite.warning.contains("example.org/new"))
+        key(chip,36,"\r")
+        precondition(chip.isVisible && rewrite.needsReview && CodexRun.submissions == 2)
+        key(chip,53,"\u{1B}")
+        wait { panels().isEmpty }
+        let cancelled = QuickAction(text:draft,origin:nil,loader:SkillLoader { _,_,_ in [] },placement:crowded)
+        cancelled.show()
+        cancelled.submit()
+        wait { panels().first?.frame.size == Placement.chipSize }
+        key(panels()[0],53,"\u{1B}")
+        wait { panels().isEmpty }
+        CodexRun.reply?(.success("Late answer"))
+        pump()
+        precondition(panels().isEmpty && settings.lastReceipt?.skill == "text-refinement (Claude)")
+        print("PASS • compact Stop via Esc, cancellation ignores late results, added URL held for approval.")
 
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:root,withIntermediateDirectories:false)

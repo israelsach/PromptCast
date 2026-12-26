@@ -2,14 +2,34 @@ import SwiftUI
 
 // A small keyboard companion. Each loop has a typing burst, a glance, and a blink.
 struct WorkingPet: View {
-    static let size = Placement.petSize
     let activity: WorkActivity
+    var compact = false
     let stop: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var hovered = false
     @State private var start = Date()
 
     var body: some View {
+        if compact {
+            HStack(spacing:3) {
+                TimelineView(.periodic(from:.now,by:0.5)) { _ in
+                    HStack(spacing:4) {
+                        Text(activity.stage.rawValue).lineLimit(1).minimumScaleFactor(0.8)
+                        Spacer(minLength:0)
+                        Text("\(activity.elapsed)s").monospacedDigit().fixedSize()
+                    }.font(.system(size:12,weight:.semibold,design:.rounded)).foregroundStyle(.white)
+                }.overlay(DragHandle())
+                stopButton
+            }
+            .padding(.leading,11).padding(.trailing,3)
+            .frame(width:Placement.chipSize.width,height:Placement.chipSize.height)
+            .background(Color(hex:0x25243b),in:Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.45)).allowsHitTesting(false))
+            .fixedSize().ignoresSafeArea()
+        } else { fullPet }
+    }
+
+    private var fullPet: some View {
         HStack(spacing:2) {
             TimelineView(.animation(minimumInterval:1.0/24,paused:reduce)) { tick in
                 let time = reduce ? 0.0 : tick.date.timeIntervalSince(start)
@@ -35,18 +55,22 @@ struct WorkingPet: View {
                 .frame(width:92,alignment:.leading)
                 .accessibilityElement(children:.combine)
             }
-            Button(action:stop) {
-                Image(systemName:"xmark").font(.system(size:10,weight:.bold))
-                    .foregroundStyle(.white)
-                    .frame(width:20,height:20)
-                    .background(hovered ? Color(hex:0x7052ce) : Color(hex:0x25243b).opacity(0.88),in:Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.65)))
-                    .frame(width:26,height:26).contentShape(Rectangle())
-            }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
-                .onHover { hovered = $0 }.accessibilityLabel("Stop").help("Stop (Esc)")
+            stopButton
         }
-        .frame(width:Self.size.width,height:Self.size.height)
+        .frame(width:Placement.petSize.width,height:Placement.petSize.height)
         .fixedSize().ignoresSafeArea()
+    }
+
+    private var stopButton: some View {
+        Button(action:stop) {
+            Image(systemName:"xmark").font(.system(size:10,weight:.bold))
+                .foregroundStyle(.white)
+                .frame(width:20,height:20)
+                .background(hovered ? Color(hex:0x7052ce) : Color(hex:0x25243b).opacity(0.88),in:Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.65)))
+                .frame(width:26,height:26).contentShape(Rectangle())
+        }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
+            .onHover { hovered = $0 }.accessibilityLabel("Stop").help("Stop (Esc)")
     }
 
     private func drawCat(_ c: inout GraphicsContext, _ t: Double) {
@@ -133,4 +157,13 @@ struct WorkingPet: View {
             c.stroke(paw,with:.color(ink.opacity(0.32)),lineWidth:0.65)
         }
     }
+}
+
+// Keep drag handling off the Stop button, including in nonactivating panels.
+private struct DragHandle: NSViewRepresentable {
+    final class Handle: NSView {
+        override func mouseDown(with event: NSEvent) { window?.performDrag(with:event) }
+    }
+    func makeNSView(context: Context) -> Handle { Handle() }
+    func updateNSView(_ view: Handle, context: Context) {}
 }

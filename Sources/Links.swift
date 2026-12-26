@@ -201,20 +201,15 @@ enum Links {
     private static let pattern = try! NSRegularExpression(pattern:#"(?i)https?://[^\s<>"\u0000-\u001F]+"#)
 
     // Match exact URLs without interpreting the content or making network calls.
-    static func destinations(_ text: String) -> [Link] {
+    static func destinations(_ text: String, limit: Int = 256) -> [Link] {
         let value = text as NSString
         var found = [Link]()
         pattern.enumerateMatches(in:text,range:NSRange(location:0,length:value.length)) { match,_,stop in
             guard let match else { return }
-            if found.count >= 256 { stop.pointee = true; return }
+            if found.count >= limit { stop.pointee = true; return }
             guard match.range.length <= 8194 else { return }
-            var token = value.substring(with:match.range)
-            var balance = token.reduce(0) { $0 + ($1 == "(" ? 1 : $1 == ")" ? -1 : 0) }
-            while let last = token.last {
-                if last == ")" && balance < 0 { balance += 1 }
-                else if !".,;:!?”’]}".contains(last) { break }
-                token.removeLast()
-            }
+            guard let range = Range(match.range,in:text) else { return }
+            let token = LinkToken.trim(text,range:range)
             let span = NSRange(location:match.range.location,length:token.utf16.count)
             if let link = Link(token,token,range:span) { found.append(link) }
         }
@@ -225,13 +220,20 @@ enum Links {
         switch input {
         case .prompt(_,nil): return notice
         case .prompt(let source,.some), .apply(_,let source):
-            let originals = destinations(source).map(\.url)
-            let returned = destinations(result).map(\.url)
-            if !originals.isEmpty {
-                let counts = Dictionary(grouping:returned,by:{$0}).mapValues(\.count)
-                if Dictionary(grouping:originals,by:{$0}).contains(where:{ counts[$0.key] != $0.value.count }) {
-                    return "A link was removed, changed or repeated. Check the result before replacing."
+            let originals = destinations(source,limit:257).map(\.url)
+            let returned = destinations(result,limit:257).map(\.url)
+            guard originals.count <= 256, returned.count <= 256 else {
+                return "Too many links to verify. Check the result before replacing."
+            }
+            let before = Dictionary(grouping:originals,by:{$0}).mapValues(\.count)
+            let after = Dictionary(grouping:returned,by:{$0}).mapValues(\.count)
+            if before != after {
+                if let added = returned.first(where:{ before[$0] == nil }) {
+                    let preview = String(added.prefix(100)) + (added.count > 100 ? "…" : "")
+                    let changed = before.contains { after[$0.key] != $0.value }
+                    return (changed ? "Links changed. New destination" : "New link added") + " · " + preview
                 }
+                return "A link was removed, changed or repeated. Check the result before replacing."
             }
             return !notice.isEmpty && !SlackLink.inPrompt(source).isEmpty ? notice : ""
         }

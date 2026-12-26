@@ -91,30 +91,40 @@ struct Placement {
     static let petSize = CGSize(width:204,height:72)
     static let catCenter: CGFloat = 37
 
-    // Align the cat itself, not the center of the longer status label.
-    func petOrigin() -> CGPoint {
-        let size = Self.petSize
-        let x = max(visible.minX, min((anchor.midX-Self.catCenter).rounded(),visible.maxX-size.width))
-        // A mouse point or a single line can be only part of a wrapped selection.
-        // Prefer the outside of the entire editable field when it fits on screen.
-        let gap: CGFloat = 7
-        func outside(_ area: CGRect) -> CGPoint? {
+    static let chipSize = CGSize(width:160,height:32)
+
+    // Size and position must be chosen together. Prefer the whole field as
+    // the exclusion zone, even when AX only reports the first wrapped line.
+    var petFrame: CGRect {
+        func outside(_ area: CGRect, _ size: CGSize, gap: CGFloat = 7) -> CGRect? {
+            let dx = size == Self.petSize ? Self.catCenter : size.width/2
+            let x = max(visible.minX,min((anchor.midX-dx).rounded(),visible.maxX-size.width))
             let y = max(visible.minY,min((anchor.midY-size.height/2).rounded(),visible.maxY-size.height))
             let choices = [CGPoint(x:x,y:floor(area.minY-gap-size.height)),
                            CGPoint(x:x,y:ceil(area.maxY+gap)),
                            CGPoint(x:ceil(area.maxX+gap),y:y),
                            CGPoint(x:floor(area.minX-gap-size.width),y:y)]
-            return choices.first { visible.contains(CGRect(origin:$0,size:size)) }
+            return choices.map { CGRect(origin:$0,size:size) }.first { visible.contains($0) }
         }
-        if let field = composer, !field.isEmpty, field.height >= 46,
-           let point = outside(field.union(anchor)) { return point }
+        if let field = composer, !field.isEmpty {
+            let area = field.union(anchor)
+            if let frame = outside(area,Self.petSize) ?? outside(area,Self.chipSize,gap:2) { return frame }
+        }
         if !anchor.isEmpty {
             let reserve: CGFloat = anchor.height < 40 ? 56 : 0
-            if let point = outside(anchor.insetBy(dx:0,dy:-reserve)) { return point }
+            let area = anchor.insetBy(dx:0,dy:-reserve)
+            if let frame = outside(area,Self.petSize) ?? outside(area,Self.chipSize,gap:2)
+                ?? outside(anchor,Self.chipSize,gap:0) { return frame }
         }
-        // No reliable geometry. Park on the far vertical edge rather than
-        // treating a point as the whole draft.
-        return CGPoint(x:x,y:anchor.midY < visible.midY ? visible.maxY-size.height : visible.minY)
+        // A screen-filling selection can leave no empty strip. Use a movable
+        // chip on the edge with more clearance. Keep pointer-only behavior
+        // unchanged when neither the selection nor field geometry is known.
+        let compact = !anchor.isEmpty || composer?.isEmpty == false
+        let size = compact ? Self.chipSize : Self.petSize
+        let x = compact ? visible.maxX-size.width :
+            max(visible.minX,min((anchor.midX-Self.catCenter).rounded(),visible.maxX-size.width))
+        let y = anchor.midY < visible.midY ? visible.maxY-size.height : visible.minY
+        return CGRect(origin:CGPoint(x:x,y:y),size:size)
     }
 
     func origin(for size: CGSize, gap: CGFloat = 10, alignment: CGFloat? = nil) -> CGPoint {
