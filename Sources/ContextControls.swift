@@ -55,7 +55,9 @@ struct ContextControls: View {
         let count = codex ? settings.effective.count : settings.claudeApps.effective.count
         let enabled = codex ? settings.useApps : settings.claudeApps.enabled
         let apps = count > 0
-        let appLabel = apps ? "Apps · " + String(count) : enabled ? "Choose apps" : "Apps off"
+        let remembered = codex ? settings.approved.count : settings.claudeApps.approved.count
+        let appLabel = apps ? "Apps · \(count)" : enabled ? "Choose apps" :
+            remembered > 0 ? "Paused · \(remembered)" : "Apps off"
         let allowSlack = codex ? settings.effective.contains("slack") : settings.claudeApps.effective.contains(.slack)
         let links = allowSlack ? SlackLink.inPrompt(text).count : 0
         VStack(alignment:.leading,spacing:9) {
@@ -66,8 +68,8 @@ struct ContextControls: View {
                         Text(appLabel)
                         Image(systemName:"chevron.down").font(.system(size:8))
                     }.contextTag(selected:apps,color:Ink.active)
-                }.buttonStyle(.plain).accessibilityLabel("Connected apps, " + (apps ? String(count) + " allowed" : enabled ? "none selected" : "off"))
-                    .help("Choose which connected apps can provide read-only context")
+                }.buttonStyle(.plain).accessibilityLabel("Connected apps, " + (apps ? String(count) + " allowed" : !enabled && remembered > 0 ? "Paused, \(remembered) remembered" : appLabel))
+                    .help(!enabled && remembered > 0 ? "App access paused. \(remembered) approvals remembered." : "Choose which connected apps can provide read-only context")
                     .popover(isPresented:$choosing) { ServicePanel(appsOnly:true) { choosing = false } }
                 if !codex {
                     Toggle("Personal style",isOn:$settings.claudeGuidance)
@@ -116,7 +118,7 @@ struct ContextControls: View {
                     }
                 }
             }
-            if !codex, mode == Transform.asPrompt, choice == nil, let proposal = ClaudePrompt(text,skills:skills) {
+            if !codex, mode == Transform.asPrompt, choice == nil, let proposal = ClaudePrompt(text,skills:skills,catalogPending:phase != .ready) {
                 skillApproval(proposal)
             }
             if screen || ((!apps || !slack || !allowSlack) && !SlackLink.inPrompt(text).isEmpty) {
@@ -132,7 +134,7 @@ struct ContextControls: View {
                 Text("Checking skill…").foregroundStyle(Ink.secondary)
             } else {
                 if proposal.matches.isEmpty {
-                    Text("Skill unavailable · " + proposal.name).foregroundStyle(Ink.coral).truncationMode(.middle)
+                    Text((phase == .failed ? "Couldn’t check " : "No enabled writing skill · ") + proposal.name).foregroundStyle(Ink.coral).truncationMode(.middle)
                 } else if let skill = proposal.matches.first, proposal.matches.count == 1 {
                     Button { choice = .file(skill.file) } label: {
                         Label("Include " + skill.file.deletingLastPathComponent().lastPathComponent + " · " +
@@ -148,11 +150,11 @@ struct ContextControls: View {
                         }
                     }.fixedSize()
                 }
-                Button { choice = .textOnly } label: {
-                    Text("Skip skill").contextTag(selected:false,color:Ink.secondary)
-                }.fixedSize().keyboardShortcut("0",modifiers:.command)
-                    .help("Send the original prompt without attaching any skill instructions.")
             }
+            Button { choice = .textOnly } label: {
+                Text("Skip skill").contextTag(selected:false,color:Ink.secondary)
+            }.fixedSize().keyboardShortcut("0",modifiers:.command)
+                .help("Send the original prompt without attaching any skill instructions.")
         }
         .font(.system(size:12,weight:.medium)).lineLimit(1)
         .buttonStyle(.plain).tint(Ink.accent)

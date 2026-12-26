@@ -46,10 +46,8 @@ import Foundation
         gate.signal()
         precondition(finished.wait(timeout:.now()+2) == .success)
         RunLoop.main.run(until:Date(timeIntervalSinceNow:0.05))
-        let entries = [Skill(id:"text-refinement",file:new)]
-        precondition(SkillLoader.initialMode([],choice:"") == Transform.asPrompt)
-        precondition(SkillLoader.initialMode(entries,choice:"") == "text-refinement")
-        precondition(SkillLoader.initialMode(entries,choice:Transform.asPrompt) == Transform.asPrompt)
+        precondition(Commands.matches([], "") == [Transform.asPrompt])
+        precondition(Commands.matches([Skill(id:"text-refinement",file:new)], "").first == Transform.asPrompt)
         print("PASS • background lookup, changed context, failure, empty catalog, cancellation and explicit prompt choice.")
     }
 
@@ -65,14 +63,14 @@ import Foundation
         precondition(Commands.sourceLabel(pair[0].id) == "Claude Cowork")
         precondition(Commands.sourceLabel(pair[0].id,among:pair) != Commands.sourceLabel(pair[1].id,among:pair))
         let actions = Commands.matches(choices, "")
-        precondition(actions == ["text-refinement", Transform.asPrompt, "slack-message-composer", "my-skill"])
+        precondition(actions == [Transform.asPrompt, "text-refinement", "slack-message-composer", "my-skill"])
         precondition(Commands.matches(choices, "  REFine  ") == ["text-refinement"])
         precondition(Commands.matches(choices, "composer slack") == ["slack-message-composer"])
         precondition(Commands.matches(choices, "ask codex") == [Transform.asPrompt])
         precondition(Commands.matches([], "prompt") == [Transform.asPrompt])
         precondition(Commands.matches(choices, "unknown").isEmpty)
-        precondition(Commands.step("my-skill", by: 1, in: actions) == "text-refinement")
-        precondition(Commands.step("text-refinement", by: -1, in: actions) == "my-skill")
+        precondition(Commands.step("my-skill", by: 1, in: actions) == Transform.asPrompt)
+        precondition(Commands.step(Transform.asPrompt, by: -1, in: actions) == "my-skill")
         precondition(Commands.step("my-skill", by: 1, in: []) == nil)
         print("PASS • action filtering, prompt aliases, empty results and keyboard navigation.")
         let link = "https://example.slack.com/archives/C1234567890/p1790000000123456"

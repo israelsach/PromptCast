@@ -6,7 +6,7 @@ private final class EditorWindow: NSWindow {
     override var canBecomeKey: Bool { true }
 }
 
-final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private let editor = Editor()
     private var status: NSStatusItem!
     private var window: NSWindow!
@@ -120,7 +120,23 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate {
         actions.addItem(withTitle: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "").target = self
         actions.addItem(.separator())
         actions.addItem(withTitle: "Quit PromptCast", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        actions.delegate = self
         status.menu = actions
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === status.menu else { return }
+        let receiptTag = 2301
+        for item in menu.items where item.tag == receiptTag { menu.removeItem(item) }
+        guard let receipt = ServiceSettings.shared.lastReceipt else { return }
+        let lines = ["Last request · " + receipt.provider.rawValue, receipt.skill, receipt.counts] + receipt.details
+        for (index,line) in lines.enumerated() {
+            let item = NSMenuItem(title:line.count > 60 ? String(line.prefix(59)) + "…" : line,action:nil,keyEquivalent:"")
+            item.tag = receiptTag
+            item.indentationLevel = index == 0 ? 0 : 1
+            item.toolTip = line
+            menu.insertItem(item,at:menu.numberOfItems - 2)
+        }
     }
 
     @objc private func showServiceSettings() {

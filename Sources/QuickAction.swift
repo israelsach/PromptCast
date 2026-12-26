@@ -53,11 +53,10 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     @Published var skillChoice: ClaudePrompt.Choice?
     var needsSkillChoice: Bool {
         ServiceSettings.shared.provider == .claude && mode == Transform.asPrompt &&
-            skillChoice == nil && ClaudePrompt(text,skills:skills) != nil
+            skillChoice == nil && ClaudePrompt(text,skills:skills,catalogPending:phase != .ready) != nil
     }
     @Published var phase = SkillLoader.Phase.loading
     private let loader: SkillLoader
-    private var immediate = false
     private(set) var activity = WorkActivity()
     @Published var busy = false {
         didSet {
@@ -88,13 +87,17 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
         super.init()
     }
 
-    func reload() {
+    func reload() { loadActions(refineImmediately:false) }
+
+    private func loadActions(refineImmediately: Bool) {
         review = nil
-        immediate = false
+        skillChoice = nil
         let settings = ServiceSettings.shared
         skills = []
         phase = .loading
-        mode = ""
+        // Keep Ask stable as rows arrive. The dedicated Refine service must
+        // never turn an unavailable writing skill into a prompt request.
+        mode = refineImmediately ? "" : Transform.asPrompt
         warning = ""
         loader.load(settings.provider,settings.folder) { [weak self] outcome in
             guard let self, self.panel != nil,
@@ -104,24 +107,22 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
                 self.phase = .failed
             case .success(let skills):
                 self.skills = skills
-                if !self.loader.notice.isEmpty { self.warning = self.loader.notice }
-                let automatic = self.immediate && self.mode.isEmpty
-                self.immediate = false
-                self.mode = SkillLoader.initialMode(skills,choice:self.mode)
+                if !self.busy, self.failedResult == nil, self.warning.isEmpty { self.warning = self.loader.notice }
                 self.phase = .ready
-                if automatic, !self.busy {
-                    guard self.mode == "text-refinement" else {
-                        self.mode = ""
+                if refineImmediately, self.mode.isEmpty, !self.busy {
+                    guard skills.contains(where:{ $0.id == "text-refinement" }) else {
                         self.warning = "Text Refinement is missing. Choose an action or cancel."
                         return
                     }
+                    self.mode = "text-refinement"
                     MainActor.assumeIsolated { self.submit() }
                 }
             }
         }
     }
 
-    func show() {
+    func show(refineImmediately: Bool = false) {
+        guard panel == nil else { raise(); return }
         var mask: NSWindow.StyleMask = .borderless
         if origin != nil { mask.insert(.nonactivatingPanel) }
         panel = ActionPanel(contentRect: .zero, styleMask: mask, backing: .buffered, defer: false)
@@ -136,6 +137,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         panel.level = .floating
         panel.delegate = self
+        loadActions(refineImmediately:refineImmediately)
         let content = NSHostingView(rootView: QuickView(action: self))
         content.sizingOptions = [.minSize, .maxSize, .intrinsicContentSize]
         panel.contentView = content
@@ -143,7 +145,6 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
         reposition()
         if origin == nil { NSApp.activate() }
         raise()
-        reload()
     }
 
     private func reposition() {
@@ -159,8 +160,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     func raise() { if !busy { panel?.makeKeyAndOrderFront(nil) } }
 
     @MainActor func runService(refineImmediately: Bool) -> String? {
-        show()
-        immediate = refineImmediately
+        show(refineImmediately:refineImmediately)
         let expiry = Timer(timeInterval: 165, target: self, selector: #selector(expireService(_:)), userInfo: nil, repeats: false)
         RunLoop.main.add(expiry, forMode: .modalPanel)
         defer { expiry.invalidate() }
@@ -192,10 +192,9 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     @MainActor func submit() {
-        guard !busy, !mode.isEmpty, !needsSkillChoice else { return }
+        guard panel != nil, review == nil, failedResult == nil, !busy, !mode.isEmpty, !needsSkillChoice else { return }
         let settings = ServiceSettings.shared
         guard loader.matches(settings.provider,settings.folder) else { reload(); return }
-        immediate = false
         let request: Transform
         do {
             request = try Transform.selection(text, mode: mode, skills: skills,

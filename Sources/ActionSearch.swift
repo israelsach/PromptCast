@@ -34,7 +34,7 @@ enum Commands {
 
     static func matches(_ skills: [Skill], _ query: String) -> [String] {
         let ids = skills.map(\.id)
-        let pinned = ["text-refinement", Transform.asPrompt, "slack-message-composer", "user-story-refiner"]
+        let pinned = [Transform.asPrompt, "text-refinement", "slack-message-composer", "user-story-refiner"]
         let ordered = pinned.filter { $0 == Transform.asPrompt || ids.contains($0) } + ids.filter { !pinned.contains($0) }
         let terms = query.lowercased().split(whereSeparator: \.isWhitespace)
         if terms.isEmpty { return ordered }
@@ -91,10 +91,5 @@ final class SkillLoader {
                 completion(outcome)
             }
         }
-    }
-
-    static func initialMode(_ skills: [Skill], choice: String) -> String {
-        if choice == Transform.asPrompt || skills.contains(where:{ $0.id == choice }) { return choice }
-        return skills.contains(where:{ $0.id == "text-refinement" }) ? "text-refinement" : Transform.asPrompt
     }
 }

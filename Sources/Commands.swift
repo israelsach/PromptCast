@@ -116,6 +116,9 @@ struct CommandList: View {
             }
             HStack(spacing:4) {
                 Text("ACTIONS").subheading()
+                if Provider.current == .claude {
+                    Text("·  Writing instructions only · No scripts or tools").font(.system(size:11))
+                }
                 Spacer()
                 KeyHint("↑")
                 KeyHint("↓")
@@ -147,8 +150,8 @@ struct CommandList: View {
         let active = id == mode
         let prompt = id == Transform.asPrompt
         let name = id.components(separatedBy:" · ").first ?? id
-        let title = Commands.title(name,prompt:selection == nil ? Provider.current.ask : "Use selection as prompt")
-        let sourceLabel = Commands.sourceLabel(id, among:skills)
+        let title = Commands.title(name)
+        let sourceLabel = prompt && selection != nil ? "Use selection as prompt" : Commands.sourceLabel(id, among:skills)
         return Button {
             mode = id
             if selection == nil { commit() }

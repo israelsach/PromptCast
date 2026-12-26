@@ -1,25 +1,31 @@
 import Foundation
 
 enum ReplacementOutcome: Equatable {
-    case applied, identical, selectionChanged, unconfirmed
+    case applied, identical, selectionChanged, onClipboard, copyFailed
+
+    // Paste already required a successful clipboard write. A later clipboard
+    // owner must not be overwritten while we wait for the editor to settle.
+    static func afterUnconfirmedPaste(written: Int, current: Int) -> Self {
+        written == current ? .onClipboard : .copyFailed
+    }
 
     // A changed selection must never receive a paste. An unconfirmed paste
     // might already have worked, so only copy the answer and never paste twice.
     func shouldDismiss(result: String, copy: (String) -> Bool) -> Bool {
         switch self {
-        case .applied: return true
-        case .identical: return false
-        case .selectionChanged, .unconfirmed:
+        case .applied, .onClipboard: return true
+        case .identical, .copyFailed: return false
+        case .selectionChanged:
             return !result.trimmed.isEmpty && copy(result)
         }
     }
 
     var message: String {
         switch self {
-        case .applied: return ""
-        case .identical: return "Codex returned the original text. Try adding a more specific instruction."
+        case .applied, .onClipboard: return ""
+        case .identical: return "The result matches the original text. Try adding a more specific instruction."
         case .selectionChanged: return "The selection changed and the result couldn’t be copied. Select the result or try copying again."
-        case .unconfirmed: return "Couldn’t confirm the edit or copy the result. Check the draft before retrying."
+        case .copyFailed: return "Check the draft. The result may need to be copied manually."
         }
     }
 }

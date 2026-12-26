@@ -2,7 +2,7 @@
 
 **Prompt from anywhere on your Mac.** Type a question or instruction in a message, note, or email. PromptCast asks Codex or Claude Code and puts the answer back in the same field. You decide what to send.
 
-Select your prompt, press **⌃⌥Space** (Control–Option–Space), choose **Use selection as prompt**, then press **Return**. [Set up PromptCast](#quick-start)
+Select your prompt, press **⌃⌥Space** (Control–Option–Space), choose **Ask Codex** or **Ask Claude**, then press **Return**. [Set up PromptCast](#quick-start)
 
 https://github.com/user-attachments/assets/0806b503-038f-472a-b0f5-47bbb26ef5ee
 
@@ -48,7 +48,7 @@ Choose **Enable Selection Access…** in the menu bar for the global shortcut. I
 
 ## Asking Claude with a skill
 
-Choose Claude, then **Use selection as prompt** in the picker or **Ask Claude** in the editor. Try a prompt like `$brief summarize the release in two lines` if you have a skill named `brief`. You can also start with `/brief`, `Use brief` or `Use my Text Refinement skill`. Only a leading reference can suggest a skill. A mention later in the text stays part of the prompt.
+Choose **Ask Claude** in the picker or editor. Try a prompt like `$brief summarize the release in two lines` if you have a skill named `brief`. You can also start with `/brief`, `Use brief` or `Use my Text Refinement skill`. Only a leading reference can suggest a skill. A mention later in the text stays part of the prompt.
 
 - **Include** confirms a single match. For duplicate names, use **Choose source**. Hover over the confirmed skill to inspect the file. Changing the draft or action clears the choice.
 - **Skip skill** sends the original prompt without skill instructions. A missing explicit reference requires this choice or another action. If an approved file disappears or is disabled before the request, the request stops.
@@ -60,7 +60,9 @@ PromptCast checks the installed plugin list in safe mode. It supports enabled us
 
 PromptCast places the picker near your selected words. It uses the pointer when the source app can't report the selection's location. The picker tries below the selection, then above or beside it to stay on the visible display. Scroll the preview to read longer selections and links.
 
-You can search while skills load. If discovery fails, choose **Retry** or explicitly select the prompt action. Pressing Return alone won’t turn the draft into a question after a failed lookup. With a successfully loaded but empty skill list, the prompt action is the default.
+**Ask Codex** or **Ask Claude** is selected as soon as the picker opens. Press Return to use the selection as a prompt, even while skills load. Search text stays in place when the list arrives. If discovery fails, you can still use Ask or choose **Retry**. The dedicated Refine service still waits for Text Refinement and never runs Ask automatically.
+
+In Claude mode, a possible skill request such as “Use brief” waits for the list or an explicit **Skip skill**. When the list arrives, a matching name requires confirmation. Ordinary instructions such as “Use bullets” work directly when there is no skill by that name.
 
 While the service works, a typing cat floats without a panel background outside the text field when space permits, near the selection or by the editor’s action button. If only a pointer position is available, the cat moves to the opposite edge of the display. The label shows the provider, elapsed seconds and current activity. It can show loading skills, connecting, checking apps, thinking or writing when those events are available. During quieter periods it shows **Working**. It never displays reasoning text, partial drafts or tool arguments. Click **×** or press **Esc** while the pet has focus to stop. The editor returns to its previous size when the request ends. The animation respects the macOS Reduce Motion setting.
 
@@ -71,7 +73,7 @@ The picker and editor offer two separate choices for Claude. Both start off and 
 - **Personal style** offers the `CLAUDE.md` in your Claude configuration directory (normally `~/.claude`). Turn it off to stop reading that file. This is a writing preference, and the file can contain more than writing advice. Review the actual text before sharing.
 - **Add folder** remembers a project for Claude independently of Codex. Click the folder name to change it or × to clear it. PromptCast can offer the root `CLAUDE.md` as project guidance and search for relevant excerpts locally. Neither files nor project guidance start checked. Only choose folders you are allowed to read and share.
 
-When either option is active, choose **Review context**. Expand a row to inspect the exact text. Personal style starts checked if enabled. Select up to three sources in total. Only checked text and its label or relative path are added to your request. The prompt, approved skill and optional screenshot still apply. Uncheck all sources to run without files. **Esc** goes back without sending. The last request in **AI Service & Apps** lists the included sources for this session.
+When either option is active, choose **Review context**. In review, Return searches the folder. Use **Command–Return** to preview in the editor or run and replace in the picker. Expand a row to inspect the exact text. Personal style starts checked if enabled. Select up to three sources in total. Only checked text and its label or relative path are added to your request. The prompt, approved skill and optional screenshot still apply. Uncheck all sources to run without files. **Esc** goes back without sending. The last request in **AI Service & Apps** lists the included sources for this session.
 
 Try asking “What blocks the Friday release?” with a folder containing a release note. Search uses keywords from the input. You can also enter a filename or different keywords and press **Search**. Run a new review to pick up file changes. PromptCast sends the snapshot you reviewed, so a subsequent file edit cannot silently replace its contents.
 
@@ -79,7 +81,7 @@ Search uses the local folder filters below and checks up to 500 candidate files 
 
 ## Linked apps in Claude
 
-Choose Claude and open **Apps off** or **AI Service & Apps**. App access starts off. Check each service you want or use **Select All** for the installed clients. **Use approved apps** pauses access and remembers your choices. **Deselect All** clears them. These approvals are separate from Codex. PromptCast uses independent command-line clients for these reads. Signing in to Claude Desktop or connecting an app there does not set them up.
+Choose Claude and open **Apps off** or **AI Service & Apps**. App access starts off. Check each service you want or use **Select All** for the installed clients. Turning off **Use approved apps** pauses access and remembers your choices. **Paused · 1** means one approval is saved and no app can be read. **Deselect All** clears them. These approvals are separate from Codex. PromptCast uses independent command-line clients for these reads. Signing in to Claude Desktop or connecting an app there does not set them up.
 
 | App | Supported link and excerpt | Local setup |
 | --- | --- | --- |
@@ -139,16 +141,16 @@ macOS may ask for screen recording access. If capture fails, the request stops. 
 
 If capture fails after an update even though the switch is on, the permission may belong to an older build. Quit PromptCast. In **System Settings → Privacy & Security → Screen & System Audio Recording**, remove the old PromptCast entry and add the installed copy from `~/Applications/PromptCast.app`. Reopen PromptCast. This permission is separate from selection access.
 
-To draft a reply using a visible conversation, select a question such as “What should I reply?”, choose **Use selection as prompt**, check **Full screen** and click **Run & Replace**. Keep the conversation visible on the main display.
+To draft a reply using a visible conversation, select a question such as “What should I reply?”, choose **Ask Codex** or **Ask Claude**, check **Full screen** and click **Run & Replace**. Keep the conversation visible on the main display.
 
 ## Replacing a selection
 
 1. In the cat menu choose **Enable Selection Access…**. Turn on PromptCast in **System Settings → Privacy & Security → Device Control and Data Access** (called **Accessibility** on some macOS versions). If macOS offers app-specific access, choose only the editors you use. Some upgrades show earlier grants under **System & App Protection Override**. Check the entry for the installed copy in your home Applications folder. Choose **Recheck Selection Access…** in the cat menu, then test a disposable selection in each editor. This check reports general access, not each editor’s permissions. Screen recording is separate and optional.
 2. In a chat composer or another editable field, select the words to replace. Press your PromptCast shortcut (**Control–Option–Space** by default) or use **Use Selected Text** in the menu bar. The action picker shows a scrollable preview of your selection. A minimized draft stays separate.
-3. Choose **Use selection as prompt** to answer the selected question or follow its instructions. For a saved action, type to filter skills, then use **↑** or **↓** to choose one. You can also click a row.
+3. Choose **Ask Codex** or **Ask Claude** to answer the selected question or follow its instructions. For a saved action, type to filter skills, then use **↑** or **↓** to choose one. You can also click a row.
 4. Click **Run & Replace** or press Return. Keep the original selection in place. The output normally replaces the selection immediately. Review warnings about changed links or missing context before approving replacement. Check your draft before sending it. PromptCast never presses Return in the chat. Esc clears a search, closes an unfiltered picker or stops a running request.
 
-The shortcut checks the app, field, selected text and, when available, the window and range. PromptCast puts the result on the clipboard and invokes Paste so web editors receive a paste event. It never sends the message. It checks for the expected text twice before dismissing the result. If the selection changes or the edit cannot be confirmed, PromptCast automatically copies the result and closes. Check the field first. If the result is missing, use **⌘V** to paste it where you want it. PromptCast only shows the recovery window if the clipboard write also fails.
+The shortcut checks the app, field, selected text and, when available, the window and range. PromptCast puts the result on the clipboard and invokes Paste so web editors receive a paste event. It never sends the message. It checks for the expected text twice before dismissing the result. If the selection changes before Paste, PromptCast copies the result once. If the edit cannot be confirmed, it leaves the existing result on the clipboard. Check the field before pasting with **⌘V**. If copying fails or the clipboard changes during verification, PromptCast keeps the result available for recovery.
 
 The clipboard can change during capture and replacement. Rich text, links and mentions may lose their styling. The Services route returns the result directly to the requesting app, which controls insertion. It does not use the shortcut’s field verification.
 
@@ -160,6 +162,14 @@ The clipboard can change during capture and replacement. Rich text, links and me
 
 Click the yellow window button or press **Command–M**. Your draft and result stay in the editor while minimized. A running request continues. Choose **Open PromptCast** from the menu bar to restore the same window. If PromptCast can’t read a new selection, you can choose **Restore Editor** from the alert. **Command–W** closes the editor and clears the draft.
 
+## Checking a finished request
+
+The editor shows the skill and its origin, a file count and an app count above the result. Click the row for details. After in-place replacement, open the cat menu for the last successful request. Only short names and counts appear there. The summary stays in memory for this session.
+
+- Claude counts checked files, including personal style and project guidance. Each checked app excerpt counts separately. A URL alone or a fetched but unchecked item adds zero excerpts.
+- Codex counts distinct files opened through folder reads and distinct apps used. Guidance and folder searches appear separately. The skill list reflects loaded instructions. Codex also receives the available skill inventory.
+- A screenshot appears in the details only if one was included.
+
 ## Changing the shortcut
 
 Click the cat icon in the menu bar and choose **Change Shortcut…**, or click the keys at the top right of the editor. Press your preferred combination, then click **Save**. Include Control, Option or Command. Choose an unused combination because global shortcuts can override shortcuts in other apps. **Restore Default** switches back to Control–Option–Space. PromptCast remembers your choice after quitting.
@@ -167,7 +177,7 @@ Click the cat icon in the menu bar and choose **Change Shortcut…**, or click t
 ## What runs
 
 - **Codex** uses your CLI’s configured model and requests high reasoning effort for prompts and skills. It loads local CLI writing instructions and personal guidance from AGENTS.override.md or AGENTS.md in the Codex home if present. It does not import desktop conversations, memories or unrelated chats.
-- **Codex skills** come from the CLI’s enabled personal, project and plugin entries. The personal text-refinement skill is pinned first. Plugin labels identify their source. Hover over an action to inspect its path. PromptCast checks the chosen file against a fresh inventory and includes the full SKILL.md. Either action can request additional enabled instructions by ID. These are text-only skills. Scripts, plugin actions and additional skill reference files are not executed or loaded.
+- **Codex skills** come from the CLI’s enabled personal, project and plugin entries. The personal text-refinement skill is pinned immediately below Ask. Plugin labels identify their source. Hover over an action to inspect its path. PromptCast checks the chosen file against a fresh inventory and includes the full SKILL.md. Either action can request additional enabled instructions by ID. These are text-only skills. Scripts, plugin actions and additional skill reference files are not executed or loaded.
 - **Claude** uses Claude Code in safe mode with tools, MCP, slash commands and session persistence disabled. PromptCast sends your prompt or selected text, the full text of one confirmed SKILL.md if chosen, any checked context snapshots and an optional screen image. Claude receives no skill inventory, absolute project root or search results you left unchecked from discovery. PromptCast fetches approved links before starting Claude. The Claude writer cannot fetch other content, run scripts or read Codex guidance or folders. The saved Codex folder is retained when switching back.
 - Every request uses a private temporary directory and standard input. PromptCast stores no draft history. The selected CLI and account policies still apply. Clipboard managers can retain copied text. The encoded request including an explicit skill is limited to 256 KB. A writing request has a 120-second timeout.
 
@@ -183,6 +193,7 @@ The app targets macOS 14 and later. The release review used macOS 27.0.1 and Swi
 
 ```sh
 ./test.sh
+./test.sh --ui    # adds foreground picker tests with synthetic responses
 ./test.sh --live  # sends test prompts, a synthetic image and sample folder content to Codex
 ./build.sh --install
 open "$HOME/Applications/PromptCast.app"

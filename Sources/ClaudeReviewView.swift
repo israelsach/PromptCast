@@ -18,6 +18,7 @@ struct ClaudeReviewView: View {
     @State private var selection = ClaudeScope.ReviewSelection()
     @State private var expanded: String?
     @State private var searched = ""
+    @State private var submitted = false
 
     private func stopFetch() {
         client?.cancel()
@@ -138,9 +139,15 @@ struct ClaudeReviewView: View {
                     Text(verbatim:contextLabel).font(.caption).lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(screen ? Ink.coral : Ink.secondary)
                 }
-                Text(review.scope.links.isEmpty ? "Expand to review. Only checked text is added to your request." :
-                     "Fetch reads one link. Check its excerpt to share it with Claude.")
-                    .font(.system(size:12)).foregroundStyle(Ink.secondary)
+                HStack(spacing:6) {
+                    Text(review.scope.links.isEmpty ? "Only checked sources are shared." :
+                         "Fetch to read a link. Check to share its text.")
+                        .foregroundStyle(Ink.secondary)
+                    Spacer(minLength:0)
+                    Text(compact ? "Press ⌘↩ to run" : "Press ⌘↩ to preview")
+                        .fontWeight(.semibold).foregroundStyle(Ink.accent).fixedSize()
+                        .accessibilityLabel(compact ? "Press Command Return to run" : "Press Command Return to preview")
+                }.font(.system(size:12))
                 if review.scope.folder != nil {
                     HStack {
                         TextField("Search folder by keyword or filename",text:$search)
@@ -170,11 +177,14 @@ struct ClaudeReviewView: View {
             ActionBar(busy:false,label:selection.checked.isEmpty ? "No sources" : "\(selection.checked.count) of \(ClaudeScope.ReviewSelection.limit) selected") {
                 Button(action:back) { CommandLabel("Back","esc") }.buttonStyle(QuietButton()).keyboardShortcut(.cancelAction)
                 Button {
+                    guard !submitted else { return }
+                    submitted = true
                     approve(selection.approved)
                 } label: {
                     CommandLabel(compact ? "Run & Replace" : "Preview","⌘ ↩")
                 }.buttonStyle(LaunchButton()).keyboardShortcut(.return,modifiers:.command)
-                    .disabled(client != nil || running != nil || search.trimmed != searched)
+                    .accessibilityHint(compact ? "Press Command Return to run and replace the selection." : "Press Command Return to preview the result.")
+                    .disabled(submitted || client != nil || running != nil || search.trimmed != searched)
             }
         }
         .onAppear(perform:refresh)

@@ -1,6 +1,57 @@
 import SwiftUI
 import AppKit
 
+// The receipt belongs to the completed request. Keep only display metadata,
+// never URLs, directories, queries, excerpt bodies or references to the run.
+struct RequestReceipt: Equatable {
+    let provider: Provider
+    let skills: [String]
+    let files: [String]
+    let apps: [String]
+    let excerptCount: Int
+    let other: [String]
+
+    init(_ run: CodexRun) {
+        provider = run.activity.provider
+        var seen = Set<URL>()
+        skills = run.loadedSkills.filter { seen.insert($0.file).inserted }.map { skill in
+            let origin = skill.claudeSource ?? Commands.sourceLabel(skill.id,among:run.loadedSkills)
+            let name = skill.id.components(separatedBy:" · ")[0]
+            return Self.display(name) + " (" + Self.display(origin) + ")"
+        }
+        files = run.sharedFiles.map(Self.display)
+        apps = run.usedServices.compactMap { name in
+            AppCatalog.supported[name] ?? ClaudeApp.allCases.first(where:{ $0.name == name })?.name
+        }.sorted()
+        excerptCount = run.sharedAppExcerpts
+        var extra = [String]()
+        if run.usedGuidance { extra.append("Personal guidance") }
+        if run.usedProjectGuidance { extra.append("Project guidance") }
+        if run.folderSearches > 0 { extra.append("Folder searches · \(run.folderSearches)") }
+        if run.sharedScreen { extra.append("Screenshot") }
+        other = extra
+    }
+
+    private static func display(_ label: String) -> String {
+        let leaf = (label as NSString).lastPathComponent
+        let invalid = CharacterSet.controlCharacters.union(.newlines)
+        return String(String.UnicodeScalarView(leaf.unicodeScalars.filter { !invalid.contains($0) }.prefix(96)))
+    }
+
+    var counts: String {
+        let count = provider == .claude ? excerptCount : apps.count
+        let noun = provider == .claude ? "app excerpt" : "app"
+        return "\(files.count) file\(files.count == 1 ? "" : "s") · \(count) \(noun)\(count == 1 ? "" : "s")"
+    }
+
+    var skill: String { skills.isEmpty ? "No skill" : skills.joined(separator:", ") }
+    var summary: String { provider.rawValue + " · " + skill + " · " + counts }
+    var details: [String] {
+        [files.joined(separator:", "), apps.joined(separator:", "), other.joined(separator:" · ")].filter { !$0.isEmpty }
+    }
+    var description: String { ([summary] + details).joined(separator:"\n") }
+}
+
 final class ServiceSettings: ObservableObject {
     static let shared = ServiceSettings()
     @Published private(set) var provider = Provider.current
@@ -9,7 +60,7 @@ final class ServiceSettings: ObservableObject {
     @Published private(set) var status = [Provider:String]()
     @Published private(set) var loading = false
     @Published var message = ""
-    @Published var lastRun = ""
+    @Published private(set) var lastReceipt: RequestReceipt?
     @Published var useApps = UserDefaults.standard.bool(forKey:"PromptCastUseApps") {
         didSet { UserDefaults.standard.set(useApps,forKey:"PromptCastUseApps") }
     }
@@ -55,7 +106,7 @@ final class ServiceSettings: ObservableObject {
         UserDefaults.standard.set(value.rawValue,forKey:Provider.key)
         provider = value
         if value == .codex { refresh() }
-        lastRun = ""
+        lastReceipt = nil
         message = ""
     }
     func allow(_ services: Set<String>, _ on: Bool) {
@@ -106,21 +157,10 @@ final class ServiceSettings: ObservableObject {
             message = "Finish signing in through Terminal, then click Refresh."
         } catch { message = error.localizedDescription }
     }
-    func record(_ run: CodexRun) {
-        if run.activity.provider == .claude {
-            let skill = run.usedSkills.first?.deletingLastPathComponent().lastPathComponent
-            let origin = run.claudeSkillSource.map { " · " + $0 } ?? ""
-            lastRun = skill.map { "Last Claude request included " + $0 + "/SKILL.md" + origin }
-                ?? "Last Claude request included no skill."
-            lastRun += run.usedServices.isEmpty ? "\nNo app excerpts shared." :
-                "\nShared with Claude · " + run.usedServices.sorted().joined(separator:", ")
-            if !run.claudeSourceLabels.isEmpty {
-                lastRun += "\nSources · " + run.claudeSourceLabels.joined(separator:", ")
-            }
-            return
-        }
-        let reads = run.usedServices.compactMap { AppCatalog.supported[$0] }.sorted()
-        lastRun = !run.contextNotice.isEmpty ? run.contextNotice : reads.isEmpty ? "Last request used no connected apps." : "Last request used " + reads.joined(separator:", ") + "."
+    @discardableResult func record(_ run: CodexRun) -> RequestReceipt {
+        let receipt = RequestReceipt(run)
+        lastReceipt = receipt
+        return receipt
     }
 }
 
@@ -194,7 +234,9 @@ struct ServicePanel: View {
                 ClaudeAppSettings()
             }
             if !settings.message.isEmpty { Text(settings.message).foregroundStyle(Ink.coral).font(.caption) }
-            if !settings.lastRun.isEmpty { Text(settings.lastRun).foregroundStyle(Ink.secondary).font(.caption) }
+            if let receipt = settings.lastReceipt {
+                Text(verbatim:"Last request · " + receipt.description).foregroundStyle(Ink.secondary).font(.caption)
+            }
         }
         .font(.system(size:13)).padding(18).frame(width:370).fixedSize(horizontal:false,vertical:true)
         .environment(\.colorScheme,.dark).onAppear { settings.refresh() }

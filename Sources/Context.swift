@@ -232,7 +232,7 @@ final class ContextServer {
             let skill = try profile.skill(name)
             let rules = try skill.instructions()
             guard rules.utf8.count <= 256000 else { throw DraftError("This skill is too long.") }
-            activeRun?.usedSkills.append(skill.file)
+            activeRun?.loadedSkills.append(skill)
             return rules
         case "app_schema":
             return try catalog.schema(name)
@@ -251,11 +251,15 @@ final class ContextServer {
         case "folder_search":
             activeRun?.activity.stage = .folder
             guard let folder, let query = args["query"] as? String else { throw Self.unsupported }
-            return try folder.search(query)
+            let hits = try folder.search(query)
+            activeRun?.folderSearches += 1
+            return hits
         case "folder_read":
             activeRun?.activity.stage = .folder
             guard let folder, let path = args["path"] as? String, let offset = Int(args["offset"] as? String ?? "0") else { throw Self.unsupported }
-            return try folder.read(path, offset: offset)
+            let text = try folder.read(path, offset: offset)
+            if activeRun?.sharedFiles.contains(path) == false { activeRun?.sharedFiles.append(path) }
+            return text
         default: throw Self.unsupported
         }
     }
@@ -304,6 +308,8 @@ final class ContextServer {
         \(profile.folderGuidance)
         \(activeRun?.contextNotice ?? "")
         """
+        activeRun?.usedGuidance = !profile.guidance.isEmpty
+        activeRun?.usedProjectGuidance = !profile.folderGuidance.isEmpty
         var params = writerParameters
         params["ephemeral"] = true
         params["environments"] = [String]()
@@ -378,7 +384,7 @@ final class ContextServer {
         do { profile.skills = try Self.discover(folder:options.folder).skills }
         catch { run.contextNotice = "Skill discovery is unavailable. No additional skills were loaded." }
         try profile.validate(transform)
-        if case let .apply(skill, _) = transform { run.usedSkills.append(skill.file) }
+        if case let .apply(skill, _) = transform { run.loadedSkills.append(skill) }
         let executable = try CodexRun.executable()
         var approved = options.allowed
         if !includeSlack { approved.remove("slack") }

@@ -10,16 +10,19 @@ final class Editor: ObservableObject {
     @Published var skillChoice: ClaudePrompt.Choice?
     var needsSkillChoice: Bool {
         ServiceSettings.shared.provider == .claude && mode == Transform.asPrompt &&
-            skillChoice == nil && ClaudePrompt(source,skills:skills) != nil
+            skillChoice == nil && ClaudePrompt(source,skills:skills,catalogPending:phase != .ready) != nil
     }
     @Published var phase = SkillLoader.Phase.loading
-    private let loader = SkillLoader()
+    private let loader: SkillLoader
+
+    init(loader: SkillLoader = SkillLoader()) { self.loader = loader }
 
     func reload() {
         review = nil
         let settings = ServiceSettings.shared
         phase = .loading
-        mode = ""
+        skillChoice = nil
+        mode = Transform.asPrompt
         skills = []
         loader.load(settings.provider,settings.folder) { [weak self] outcome in
             guard let self, self.loader.matches(settings.provider,settings.folder) else { return }
@@ -27,8 +30,7 @@ final class Editor: ObservableObject {
             case .failure: self.phase = .failed
             case .success(let skills):
                 self.skills = skills
-                if !self.loader.notice.isEmpty { self.notice = self.loader.notice }
-                self.mode = SkillLoader.initialMode(skills,choice:self.mode)
+                if !self.busy, self.result == nil, self.notice.isEmpty { self.notice = self.loader.notice }
                 self.phase = .ready
             }
         }
@@ -36,7 +38,10 @@ final class Editor: ObservableObject {
     @Published var source = "" {
         didSet { if oldValue != source { skillChoice = nil; review = nil } }
     }
-    @Published var result: String?
+    @Published var result: String? {
+        didSet { if result == nil { receipt = nil } }
+    }
+    private(set) var receipt: RequestReceipt?
     @Published var notice = ""
     var showProgress: (Bool) -> Void = { _ in }
     @Published var busy = false {
@@ -57,7 +62,7 @@ final class Editor: ObservableObject {
     var activity: WorkActivity? { job?.activity }
 
     var canRun: Bool {
-        !busy && !source.trimmed.isEmpty && !mode.isEmpty && !needsSkillChoice
+        !busy && review == nil && result == nil && !source.trimmed.isEmpty && !mode.isEmpty && !needsSkillChoice
     }
     func start(_ selection: Selection?) {
         reset()
@@ -131,7 +136,7 @@ final class Editor: ObservableObject {
             self.includeScreen = false
             switch reply {
             case .success(let text):
-                ServiceSettings.shared.record(run)
+                self.receipt = ServiceSettings.shared.record(run)
                 self.result = text
                 let review = Links.review(input,result:text,notice:run.contextNotice)
                 self.notice = review.isEmpty ? run.contextNotice : review
@@ -142,6 +147,35 @@ final class Editor: ObservableObject {
     func copy() {
         guard let text = result, !text.trimmed.isEmpty else { return }
         if Links.write(text,to:.general,references:references) { dismiss() } else { notice = "Couldn’t copy. Select the result and press ⌘C." }
+    }
+}
+
+private struct ReceiptView: View {
+    let receipt: RequestReceipt
+    @State private var expanded = false
+
+    var body: some View {
+        Button { expanded.toggle() } label: {
+            HStack(spacing:6) {
+                Image(systemName:"checkmark.circle").foregroundStyle(Ink.active)
+                Text(verbatim:receipt.skill).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength:0)
+                Text(verbatim:receipt.counts).fixedSize()
+                Image(systemName:"info.circle").foregroundStyle(Ink.accent)
+            }
+            .font(.system(size:12,weight:.medium)).foregroundStyle(Ink.secondary)
+            .padding(.horizontal,10).frame(height:30)
+            .background(Ink.active.opacity(0.06),in:RoundedRectangle(cornerRadius:8))
+        }
+        .buttonStyle(.plain).padding(.horizontal,18).padding(.bottom,8)
+        .accessibilityLabel("Shared with " + receipt.description)
+        .help("See what was shared with " + receipt.provider.rawValue)
+        .popover(isPresented:$expanded) {
+            ScrollView {
+                Text(verbatim:receipt.description).font(.system(size:13))
+                    .frame(maxWidth:.infinity,alignment:.leading).padding(14)
+            }.frame(width:320,height:150)
+        }
     }
 }
 
@@ -193,6 +227,9 @@ struct EditorView: View {
                 browser
             } else {
                 heading
+                if preview, let receipt = editor.receipt {
+                    ReceiptView(receipt:receipt)
+                }
                 if editor.phase != .ready && !preview { SkillStatus(phase:editor.phase,retry:editor.reload) }
                 field
                 if !preview {
@@ -287,8 +324,13 @@ struct EditorView: View {
                     TextEditor(text:output).focused($focus,equals:.output).accessibilityLabel("Result")
                 } else {
                     if editor.source.isEmpty {
-                        Text(placeholder)
-                            .foregroundStyle(Ink.faint).padding(.horizontal,5).allowsHitTesting(false)
+                        VStack(alignment:.leading,spacing:6) {
+                            Text(placeholder).foregroundStyle(Ink.faint)
+                            if !editor.trusted {
+                                Text("Or right-click selected text → Services → Rewrite with PromptCast")
+                                    .font(.system(size:12)).foregroundStyle(Ink.secondary)
+                            }
+                        }.padding(.horizontal,5).allowsHitTesting(false)
                     }
                     TextEditor(text:$editor.source).focused($focus,equals:.source)
                         .disabled(editor.busy).accessibilityLabel(isPrompt ? "Prompt" : "Input")

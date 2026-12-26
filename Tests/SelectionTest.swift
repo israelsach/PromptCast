@@ -168,19 +168,23 @@ import AppKit
         precondition(!initial.matches(sample("👋 Draft", window: other)))
         print("PASS • changed text, range, field and window all prevented a selection match.")
         let answer = "Here’s the result 👋\nשורה שנייה"
-        for outcome in [ReplacementOutcome.selectionChanged, .unconfirmed] {
-            board.clearContents()
-            board.setString("previous", forType: .string)
-            var copies = 0
-            let dismiss = outcome.shouldDismiss(result: answer) { result in
-                copies += 1
-                board.clearContents()
-                return board.setString(result, forType: .string)
-            }
-            precondition(dismiss && copies == 1 && board.string(forType: .string) == answer)
-            precondition(!outcome.shouldDismiss(result: answer) { _ in false })
-            precondition(!outcome.shouldDismiss(result: " ") { _ in fatalError("Empty result copied") })
+        var copies = 0
+        let lost = ReplacementOutcome.selectionChanged
+        let dismiss = lost.shouldDismiss(result:answer) { result in
+            copies += 1
+            return Links.write(result,to:board)
         }
+        precondition(dismiss && copies == 1 && board.string(forType:.string) == answer)
+        precondition(!lost.shouldDismiss(result:answer) { _ in false })
+        precondition(!lost.shouldDismiss(result:" ") { _ in fatalError("Empty result copied") })
+        let written = board.changeCount
+        let held = ReplacementOutcome.afterUnconfirmedPaste(written:written,current:board.changeCount)
+        precondition(held.shouldDismiss(result:answer) { _ in fatalError("Duplicate fallback write") })
+        precondition(board.changeCount == written)
+        Links.write("New clipboard owner",to:board)
+        let changedBoard = ReplacementOutcome.afterUnconfirmedPaste(written:written,current:board.changeCount)
+        precondition(!changedBoard.shouldDismiss(result:answer) { _ in fatalError("Overwrote new clipboard owner") })
+        precondition(board.string(forType:.string) == "New clipboard owner")
         precondition(ReplacementOutcome.applied.shouldDismiss(result: answer) { _ in fatalError("Duplicate copy") })
         precondition(!ReplacementOutcome.identical.shouldDismiss(result: answer) { _ in fatalError("Unexpected copy") })
         print("PASS • lost selection and unconfirmed edits copy once and dismiss. Failed copies retain the answer.")

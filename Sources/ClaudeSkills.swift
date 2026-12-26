@@ -128,7 +128,7 @@ struct ClaudePrompt {
     let name: String
     let matches: [Skill]
 
-    init?(_ text: String, skills: [Skill]) {
+    init?(_ text: String, skills: [Skill], catalogPending: Bool = false) {
         let start = String(text.prefix(512)).trimmed
         let range = NSRange(start.startIndex...,in:start)
         // Match a displayed title only when the user explicitly says “skill”.
@@ -147,9 +147,10 @@ struct ClaudePrompt {
             guard qualified.count > 1 else { return true }
             return source == qualified[0] || source.components(separatedBy:"@").first == qualified[0]
         }
-        // "Use bullets" is a normal prompt unless bullets is actually a skill.
+        // Until discovery finishes, even "Use brief" could be a named skill.
+        // Offer Skip instead of silently treating it as an ordinary question.
         let prefix = start[..<span.lowerBound].last
-        guard prefix == "$" || prefix == "/" || title != nil || !candidates.isEmpty else { return nil }
+        guard prefix == "$" || prefix == "/" || title != nil || catalogPending || !candidates.isEmpty else { return nil }
         name = token
         matches = candidates
     }

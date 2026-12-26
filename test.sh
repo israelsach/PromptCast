@@ -21,3 +21,11 @@ swiftc -swift-version 5 "${core[@]}" Tests/ClaudeContextTest.swift -o .build/tes
 .build/test-claude-context
 swiftc -swift-version 5 "${core[@]}" Tests/ClaudeAppsTest.swift -o .build/test-claude-apps
 .build/test-claude-apps
+
+# Optional foreground UI tests. The synthetic driver replaces the live request entry point.
+if [[ "${1:-}" == "--ui" ]]; then
+    ui=(Sources/*.swift)
+    ui=("${(@)ui:#Sources/main.swift}")
+    swiftc -I "$(xcrun --sdk macosx --show-sdk-path)/usr/include/libxml2" -swift-version 5 -target "$(uname -m)-apple-macosx14.0" "${(@)ui:#Sources/Screenshot.swift}" Tests/PickerTest.swift -o .build/test-picker
+    .build/test-picker -PromptCastProvider Claude -PromptCastClaudeGuidance NO -PromptCastClaudeUseApps NO -PromptCastClaudeFolder ""
+fi

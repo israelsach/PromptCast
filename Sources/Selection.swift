@@ -164,7 +164,7 @@ struct Selection {
 
     @MainActor
     func replace(with result: String) async -> ReplacementOutcome {
-        guard !result.trimmed.isEmpty else { return .unconfirmed }
+        guard !result.trimmed.isEmpty else { return .copyFailed }
         if text == result { return .identical }
         // A nonactivating panel normally leaves the original app active.
         // Only transfer focus back if PromptCast itself took it.
@@ -188,17 +188,25 @@ struct Selection {
         var check = ReplacementCheck(original: text, replacement: result, range: span, before: before)
         let rich = Links.richText(result,references:references).string
         var richCheck = ReplacementCheck(original:text,replacement:rich,range:span,before:before)
-        guard stillFocused(), Links.write(result,to:.general,references:references), app.isActive else { return .unconfirmed }
+        guard !Task.isCancelled, stillFocused() else { return .selectionChanged }
+        let board = NSPasteboard.general
+        guard Links.write(result,to:board,references:references) else { return .copyFailed }
+        let written = board.changeCount
+        func fallback() -> ReplacementOutcome {
+            .afterUnconfirmedPaste(written:written,current:board.changeCount)
+        }
+        guard !Task.isCancelled, stillFocused(), board.changeCount == written else { return fallback() }
         let status = item.map { AXUIElementPerformAction($0, kAXPressAction as CFString) }
         // Never send a second paste after an accepted or timed-out menu action.
         if status == nil || status == .actionUnsupported || status == .notImplemented {
-            guard stillFocused(), Self.sendCommand(kVK_ANSI_V, to: app) else { return .unconfirmed }
+            guard !Task.isCancelled, stillFocused(), board.changeCount == written,
+                  Self.sendCommand(kVK_ANSI_V, to: app) else { return fallback() }
         }
         // Wait for the browser to commit its state. Two consecutive reads
         // avoid accepting transient edits which are immediately reverted.
         for delay in [150, 210, 270, 350, 400] {
             try? await Task.sleep(for: .milliseconds(delay))
-            guard !Task.isCancelled, stillFocused() else { return .unconfirmed }
+            guard !Task.isCancelled, stillFocused() else { return fallback() }
             let value = readAX(element, kAXValueAttribute) as? String
             var slice: String?
             if check.expected == nil || value == nil, let span,
@@ -212,7 +220,7 @@ struct Selection {
                 if richCheck.committed(value:value,slice:richSlice) { return .applied }
             }
         }
-        return .unconfirmed
+        return fallback()
     }
 
     private static func sendCommand(_ key: Int, to app: NSRunningApplication) -> Bool {

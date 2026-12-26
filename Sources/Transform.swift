@@ -184,9 +184,14 @@ final class CodexRun: @unchecked Sendable {
 
     let activity = WorkActivity()
     var contextNotice = ""
-    var usedSkills = [URL]()
-    var claudeSkillSource: String?
-    var claudeSourceLabels = [String]()
+    var loadedSkills = [Skill]()
+    var usedSkills: [URL] { loadedSkills.map(\.file) }
+    var sharedFiles = [String]()
+    var sharedAppExcerpts = 0
+    var sharedScreen = false
+    var folderSearches = 0
+    var usedGuidance = false
+    var usedProjectGuidance = false
     var usedServices = Set<String>()
     var configuredModel: String?
 
@@ -211,11 +216,19 @@ final class CodexRun: @unchecked Sendable {
         if let stopped { throw DraftError(stopped) }
     }
 
+    func recordReviewedSources(_ sources: [ClaudeSource]) {
+        sharedFiles = sources.filter { $0.kind != .app }.map { ($0.label as NSString).lastPathComponent }
+        let apps = sources.compactMap { $0.link?.app.name }
+        sharedAppExcerpts = apps.count
+        usedServices = Set(apps)
+    }
+
     func perform(_ input: Transform, screenshot: Data? = nil, includeSlack: Bool = false, options: ContextOptions = ContextOptions()) throws -> String {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("PromptCast-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: directory) }
         try checkCancellation()
+        sharedScreen = screenshot != nil
         if options.provider == .claude {
             try input.validateApps(options.claudeSources,allowed:options.claudeApps,includeSlack:includeSlack)
             if let skill = input.selectedSkill {
@@ -223,13 +236,11 @@ final class CodexRun: @unchecked Sendable {
                 let plugins = skill.claudeSource?.contains("@") == true
                 let fresh = try ClaudeSkills.discover(run:self,plugins:plugins)
                 try WritingProfile(skills:fresh).validate(input)
-                usedSkills.append(skill.file)
-                claudeSkillSource = skill.claudeSource
+                loadedSkills.append(skill)
             }
             try checkCancellation()
             let request = try input.request(withScreenshot:screenshot != nil,claudeSources:options.claudeSources)
-            claudeSourceLabels = options.claudeSources.filter { $0.kind != .app }.map(\.label)
-            usedServices = Set(options.claudeSources.compactMap { $0.link?.app.name })
+            recordReviewedSources(options.claudeSources)
             return try ClaudeWriter.perform(request, image:screenshot, in:directory, run:self)
         }
         return try ContextServer().perform(input, in:directory, run:self, options:options,
