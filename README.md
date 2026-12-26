@@ -28,15 +28,33 @@ The message drafts show live Codex responses in a test editor through macOS Serv
 
 ## Quick start
 
+Choose one installation method. PromptCast requires macOS 14 or later and a signed-in Codex CLI or Claude Code. Save your drafts and quit any running copy before switching versions.
+
+### Homebrew (recommended for a local build)
+
+Install [Homebrew](https://brew.sh/) and the Apple Command Line Tools for your macOS version. Run these commands in Terminal to build PromptCast on your Mac and open it.
+
+```sh
+brew install israelsach/promptcast/promptcast
+promptcast
+```
+
+The [PromptCast tap](https://github.com/israelsach/homebrew-promptcast) verifies the release ZIP against a pinned SHA-256 checksum. Homebrew keeps the app in its own directory and leaves existing copies in Applications untouched. Use `promptcast` to launch the Homebrew copy, or `open -R "$(brew --prefix promptcast)/PromptCast.app"` to reveal it in Finder.
+
+Quit PromptCast before updating. Run `brew update && brew upgrade promptcast`, then run `promptcast` again. To remove the Homebrew copy, run `brew uninstall promptcast` and `brew untap israelsach/promptcast`.
+
+If Homebrew reports outdated Command Line Tools, check Software Update or ask your Mac administrator. Local builds use an ad hoc signature. Your organization’s security and selection access policies still apply.
+
+### Download the DMG
+
 [**Download PromptCast for Mac (.dmg)**](https://github.com/israelsach/PromptCast/releases/download/v2.2-build-25/PromptCast-build-25.dmg) · 2.2 build 25 beta · Apple silicon and Intel · macOS 14 or later
 
-1. Save open drafts and quit any running copy of PromptCast.
-2. Open the disk image and drag **PromptCast** to **Applications**. If you already use `~/Applications`, drag it there instead to keep one copy.
-3. Eject the disk image and open the installed app. You need a signed-in Codex CLI or Claude Code to run prompts.
+1. Open the disk image and drag **PromptCast** to **Applications**. If you already use `~/Applications`, drag it there instead to keep one copy.
+2. Eject the disk image and open the installed app.
 
 This beta is ad hoc signed and has no Apple notarization. macOS may block the first launch. Check the [release checksums](https://github.com/israelsach/PromptCast/releases/tag/v2.2-build-25) and follow [Apple’s guidance for downloaded apps](https://support.apple.com/en-us/102445) and your organization’s policies.
 
-### Build from source
+### Build from a source checkout
 
 For a local build, install Apple Command Line Tools with Swift using `xcode-select --install` if needed. Save open drafts, quit PromptCast and run these commands from the project root in a logged-in desktop session.
 
@@ -46,7 +64,9 @@ For a local build, install Apple Command Line Tools with Swift using `xcode-sele
 open "$HOME/Applications/PromptCast.app"
 ```
 
-**First run** — Click the provider name in the editor or choose **AI Service & Apps…** from the menu bar. Use **Sign in…** to start the official CLI login in Terminal. Finish it there, then click **Refresh**. Select a signed-in service. PromptCast stores the service choice locally and never asks for your password or copies credentials.
+### First run
+
+Click the provider name in the editor or choose **AI Service & Apps…** from the menu bar. Use **Sign in…** to start the official CLI login in Terminal. Finish it there, then click **Refresh**. Select a signed-in service. PromptCast stores the service choice locally and never asks for your password or copies credentials.
 
 Choose **Enable Selection Access…** in the menu bar for the global shortcut. Click **Recheck** beside the shortcut to inspect access without requesting a grant. When access is available, click the info icon there instead. Both show the running build, identifier, location, shortcut registration, last shortcut and menu attempts, and the latest request receipt. The diagnostic panel keeps only session metadata. It never records your selection. In a disposable document, try one of the prompts above with apps, personal style and **Full screen** off and no folder selected. You can also right-click selected text and choose **Services → Rewrite with PromptCast** in supported apps, or open the full editor to preview an answer.
 
@@ -215,7 +235,7 @@ To create a universal disk image, run `./Tools/package-dmg.sh`. It builds both a
 
 By default the build uses an ad hoc signature. To test with a consistent signing identity, use an existing approved Mac code signing identity by setting `PROMPTCAST_SIGN_IDENTITY` to its exact name or fingerprint in your local shell before running `./build.sh`. Signing failures stop the build. No certificate or key belongs in this repository. Use the same approved identity and a dedicated test location across builds. Keep the installed app untouched. Quit other copies after saving drafts and open the exact test bundle. For repeat trials reuse it without moving or rebuilding it. Verify **Recheck → Show this copy in Finder** and the recorded build and registration. A successful signature check alone cannot establish selection access.
 
-The internal bundle identifier and folder preference key retain the original names for compatibility with earlier installations. After a rebuild, recheck selection access for the exact copy. Screen recording is separate and optional. To uninstall, quit from the menu bar, remove the app from Accessibility if enabled, and move ~/Applications/PromptCast.app to the Trash.
+The internal bundle identifier and folder preference key retain the original names for compatibility with earlier installations. After a rebuild, recheck selection access for the exact copy. Screen recording is separate and optional. To uninstall, quit from the menu bar and remove the app from Accessibility if enabled. For Homebrew, use `brew uninstall promptcast`. For a manual installation, move PromptCast.app from its Applications folder to the Trash.
 
 ## Testing web editors
 
