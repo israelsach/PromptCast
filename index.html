@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9ff">
+  <title>PromptCast — Prompt from anywhere on your Mac</title>
+  <meta name="description" content="Ask Codex or Claude Code right where you type. Install PromptCast on your Mac and try an offline demo without granting permissions.">
+  <link rel="icon" href="assets/icon.png">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="release.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body>
+<svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H6a3 3 0 0 0-3 3v8a1 1 0 0 0 1 1h1"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 1a11.2 11.2 0 0 0-3.54 21.83c.56.11.77-.24.77-.54v-2.14c-3.13.67-3.78-1.32-3.78-1.32-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16.99 1.72 2.62 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.12-1.24-5.12-5.53 0-1.22.44-2.22 1.16-3-.12-.28-.5-1.43.11-2.97 0 0 .95-.3 3.09 1.14a10.7 10.7 0 0 1 5.62 0c2.14-1.44 3.08-1.14 3.08-1.14.62 1.54.23 2.69.12 2.97.72.78 1.15 1.78 1.15 3 0 4.3-2.62 5.25-5.13 5.53.41.35.77 1.02.77 2.07v3.13c0 .3.21.65.78.54A11.2 11.2 0 0 0 12 1Z"/></symbol>
+  <symbol id="apple" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M17.33 12.78c.03 3.45 3.03 4.6 3.06 4.61-.02.08-.48 1.64-1.59 3.24-.96 1.38-1.95 2.76-3.51 2.79-1.53.03-2.02-.91-3.77-.91-1.74 0-2.29.88-3.73.94-1.51.05-2.66-1.5-3.63-2.88-1.96-2.85-3.45-8.04-1.43-11.55 1-1.74 2.78-2.84 4.73-2.88 1.48-.03 2.88 1 3.77 1 .9 0 2.58-1.23 4.35-1.05.74.03 2.82.29 4.16 2.25-.1.07-2.5 1.46-2.41 4.44ZM14.57 4.21c.8-.97 1.34-2.31 1.19-3.65-1.15.04-2.54.77-3.36 1.73-.74.85-1.39 2.21-1.21 3.52 1.27.1 2.56-.65 3.38-1.6Z"/></symbol>
+</svg>
+<header class="wrap">
+  <a class="brand" href="#headline"><img src="assets/icon.png" alt="" width="50" height="50">PromptCast</a>
+  <nav aria-label="Main">
+    <a href="#install">Install with AI</a>
+    <a href="#work">Work Mac?</a>
+    <a class="repo" aria-label="GitHub repository" href="https://github.com/israelsach/PromptCast"><svg aria-hidden="true"><use href="#github"/></svg>GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="hero" aria-labelledby="headline">
+    <div class="intro">
+      <h1 id="headline">Prompt from<br><em>anywhere.</em></h1>
+      <p>Select text in a message, note or email. Ask Codex or Claude Code and get the answer right where you’re typing.</p>
+      <div class="actions">
+        <a class="btn primary" id="download" href="https://github.com/israelsach/PromptCast/releases/latest"><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac</a>
+        <button class="btn watch" id="watch"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4a1 1 0 0 1 1.6-.9l13 8a1.1 1.1 0 0 1 0 1.8l-13 8A1 1 0 0 1 6 20Z"/></svg>Watch demo <small>0:48</small></button>
+      </div>
+      <p class="meta">macOS 14+ <span>·</span> Apple silicon &amp; Intel <span>·</span> Free &amp; open source</p>
+      <a class="corporate" href="#work">On a work Mac? Check before installing <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+    <div class="scene" aria-label="Interactive example with a built-in answer">
+      <div class="note">
+        <div class="bar"><i></i><i></i><i></i><span>Notes</span></div>
+        <div class="paper"><strong>Bookshop café</strong>
+          <div aria-live="polite" id="selection"><mark>Suggest 3 names for our café.</mark></div>
+        </div>
+      </div>
+      <div class="picker">
+        <div class="pet"><img src="assets/pet-0.png" alt=""><img src="assets/pet-1.png" alt=""></div>
+        <div class="pick-title"><span>PromptCast</span><small>Example</small></div>
+        <button id="ask" aria-label="Try the Ask Codex example offline">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3q0 8-8 8 8 0 8 9 0-9 8-9-8 0-8-8Zm9 0v5m-2.5-2.5h5m-3 10v5m-2.5-2.5h5"/></svg>
+          <span>Ask Codex</span><kbd>↵</kbd>
+        </button>
+        <svg class="cursor" viewBox="0 0 32 36" aria-hidden="true"><path d="M3 2v27l7-7 6 12 6-3-6-12h11Z" stroke="white" stroke-width="2.3" stroke-linejoin="round" fill="#171629"/></svg>
+      </div>
+    </div>
+  </section>
+  <section id="install" aria-labelledby="assistant-title">
+    <div class="ai-top">
+      <div class="instructions">
+        <h2 id="assistant-title">Install with your AI assistant</h2>
+        <p>Copy a prompt and paste it into a new session on your Mac. Your assistant will check your setup and build PromptCast locally.</p>
+      </div>
+      <div class="choices">
+        <button class="choice" data-agent="Codex">
+          <svg class="provider" viewBox="0 0 40 40" aria-hidden="true">
+            <defs><linearGradient id="blue" x2=".6" y2="1"><stop stop-color="#62ceff"/><stop offset="1" stop-color="#1556ee"/></linearGradient></defs>
+            <path fill="url(#blue)" d="M10 35C-1 33 0 16 6 13 7 4 17 0 24 5 34 3 41 15 37 23 40 32 29 39 22 35Z"/><path fill="none" stroke="white" stroke-width="3" d="m12 14 6 6-6 6m9 0h7"/>
+          </svg>
+          <span>Codex<small>Copy prompt</small></span>
+          <svg class="copy" aria-hidden="true"><use href="#copy"/></svg>
+        </button>
+        <button class="choice" data-agent="Claude Code">
+          <svg class="provider" viewBox="0 0 40 40" aria-hidden="true"><path fill="#da7755" d="M5 8h30v9h4v7h-4v3h-3v6h-4v-6h-3v6h-3v-6h-5v6h-3v-6h-3v6H7v-6H5v-3H1v-7h4Z"/><path fill="#2a1d25" d="M11 15h3v6h-3zm15 0h3v6h-3z"/></svg>
+          <span>Claude Code<small>Copy prompt</small></span>
+          <svg class="copy" aria-hidden="true"><use href="#copy"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="ai-bottom">
+      <details id="review"><summary>Review the install prompt</summary>
+        <label for="agent">Assistant</label> <select id="agent"><option>Codex</option><option>Claude Code</option></select>
+        <textarea id="prompt" readonly aria-label="Install prompt" rows="10"></textarea>
+      </details>
+      <span id="feedback" role="status" aria-live="polite"></span>
+    </div>
+    <noscript>Enable JavaScript for the copy buttons or use the <a href="https://github.com/israelsach/PromptCast#quick-start">manual installation instructions</a>.</noscript>
+  </section>
+  <section class="guide" aria-labelledby="start">
+    <div><h2 id="start">Getting started</h2><p>Try the offline demo first. It works without an AI account or macOS permissions.</p></div>
+    <div class="faqs">
+      <details id="work">
+        <summary>Can I install this on a work Mac?</summary>
+        <p>Check with IT before downloading or building software. This beta is ad hoc signed and hasn’t been notarized by Apple. A managed Mac may block it. If blocked, stop and share the <a href="https://github.com/israelsach/PromptCast">source</a> and <a id="checksums" href="https://github.com/israelsach/PromptCast/releases">release checksums</a> with IT. Keep your Mac’s protections enabled.</p>
+        <p>Use the AI installer only if local builds and your assistant are approved. The installer needs Apple Command Line Tools. Use only approved AI accounts and data for live requests.</p>
+      </details>
+      <details id="mac">
+        <summary>How do I install the download?</summary>
+        <p>Open the DMG, drag PromptCast to Applications, then eject the disk image. Open the installed copy and choose <b>Run demo</b>. If you already have a copy, save your drafts and quit before updating through the same install method.</p>
+        <p>With a managed Mac or a security warning, <a href="#work">review the work Mac guidance</a> before continuing. <a href="https://support.apple.com/en-us/102445">Apple’s download guidance ↗</a></p>
+      </details>
+      <details id="local">
+        <summary>What will my AI assistant do?</summary>
+        <p>With your permission to run local commands, it verifies a specific <a id="source" href="https://github.com/israelsach/PromptCast/releases">source ZIP</a>, checks your tools, and builds the app in your user Applications folder. The installer stops if PromptCast is running or already installed in a standard location. It won’t install developer tools or change security settings.</p>
+        <p>Already using Homebrew? See the <a href="https://github.com/israelsach/PromptCast#quick-start">Homebrew instructions</a>.</p>
+      </details>
+      <details id="first">
+        <summary>How do I try it without granting access?</summary>
+        <p>Open <b>Getting Started…</b> from the cat menu. Run an offline example, then choose <b>Use my AI…</b> when you’re ready to check local sign-in. Live answers require a signed-in Codex CLI or Claude Code. Your provider’s usage charges and policies apply.</p>
+        <p>In TextEdit, select a sample question, right-click and choose <b>Services → Rewrite with PromptCast</b>. Review what you’re sharing before submitting. This works in supported apps without Accessibility access. The global shortcut and screen capture are optional.</p>
+      </details>
+    </div>
+  </section>
+</main>
+<footer class="wrap"><span>PromptCast <span id="version"></span></span><a href="https://github.com/israelsach/PromptCast/blob/main/LICENSE">MIT License</a><a href="https://github.com/israelsach/PromptCast/issues">Report an issue ↗</a></footer>
+<dialog id="steps" aria-labelledby="steps-title">
+  <form method="dialog"><button aria-label="Close installation guide">×</button></form>
+  <h2 id="steps-title">Install PromptCast</h2>
+  <ol>
+    <li>Open <b id="filename">the DMG</b> in Downloads.</li>
+    <li>Drag <b>PromptCast</b> to <b>Applications</b>, then eject the disk image.</li>
+    <li>Open the installed app and choose <b>Run demo</b>. No sign-in or selection access needed.</li>
+  </ol>
+  <p>This beta hasn’t been notarized by Apple. If your Mac blocks it, stop and check with IT. <a href="#work">Work Mac guidance →</a></p>
+</dialog>
+<dialog id="movie" aria-label="PromptCast demo">
+  <form method="dialog"><button aria-label="Close video">×</button></form>
+  <video controls playsinline preload="none" src="Demo/PromptCast-GitHub.mp4" aria-label="PromptCast demo with music"></video>
+  <p>Select a question, open PromptCast and choose Ask. The answer replaces your selection. Choose a skill to rewrite a draft. Some scenes are illustrated and wait times shortened.</p>
+</dialog>
+</body>
+</html>
