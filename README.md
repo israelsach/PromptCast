@@ -2,7 +2,7 @@
 
 **Prompt from anywhere on your Mac.** Type a question or instruction in a message, note, or email. PromptCast asks Codex or Claude Code and puts the answer back in the same field. You decide what to send.
 
-Select your prompt, press **⌃⌥Space** (Control–Option–Space), choose **Ask Codex** or **Ask Claude**, then press **Return**. [Set up PromptCast](#quick-start)
+Select your prompt, press **⌃⌥Space** (Control–Option–Space), choose **Ask Codex** or **Ask Claude**, then press **Return**. [Download PromptCast or install with AI](https://israelsach.github.io/PromptCast/) · [Setup guide](#quick-start)
 
 https://github.com/user-attachments/assets/0806b503-038f-472a-b0f5-47bbb26ef5ee
 
@@ -32,7 +32,7 @@ Choose one installation method. PromptCast requires macOS 14 or later. For live 
 
 ### Install with Codex or Claude Code
 
-The build 27 installation page offers **Copy prompt** for each assistant. Paste it into a new local session on your Mac. The prompt tells your assistant to verify the named ZIP against a pinned SHA-256 before extraction, review the source, check this Mac, build in a temporary folder and verify the installed app. The offline demo needs no provider account. No sign-in or permission grant is part of installation.
+The [PromptCast installation page](https://israelsach.github.io/PromptCast/#install) offers **Copy prompt** for each assistant. Paste it into a new local session on your Mac. The prompt tells your assistant to verify the named ZIP against a pinned SHA-256 before extraction, review the source, check this Mac, build in a temporary folder and verify the installed app. The offline demo needs no provider account. No sign-in or permission grant is part of installation.
 
 **On a work Mac** check that your organization approves the app, your AI assistant and local builds. If blocked, stop and share this repository and the [release checksums](https://github.com/israelsach/PromptCast/releases) with IT. Keep macOS protections enabled. A local build still needs your organization’s approval.
 
@@ -269,7 +269,9 @@ From a full checkout, run `Tests/InstallerTest.sh` for synthetic preflight failu
 
 The static site lives in [Docs](Docs/index.html). Update the version, build and SHA-256 pins in `Docs/release.js` after packaging the source ZIP and DMG. The source kit excludes Docs to avoid a circular checksum. With both assets and SHA256SUMS.txt in one folder, run `python3 Tools/prepare-site.py --preview /path/to/folder` (Python 3.9+). Open `.build/preview/index.html`. The offline preview bundles both downloads. Its prompts use the supplied ZIP. For browser checks use `python3 Tests/SiteTest.py` with Playwright and Chrome installed.
 
-For GitHub Pages, publish the reviewed release assets first. Enable GitHub Actions as the Pages source and manually dispatch **Publish the PromptCast installation page** on main. It verifies both public GitHub downloads against the pinned digests and checksum file before deploying the page, artwork and short demo. The hosted prompts download the exact release from GitHub. A push alone does not deploy anything.
+The [public installation page](https://israelsach.github.io/PromptCast/) is served from the root of the `gh-pages` branch. After publishing the reviewed release assets, run `python3 Tools/prepare-site.py --pages` from a clean checkout. It verifies both public GitHub downloads against the pinned digests and checksum file. Review the generated files, then copy the contents of `.build/pages/` into a separate checkout of `gh-pages`. Preserve `.nojekyll`, review the diff, commit and push normally. Never deploy the offline preview. The hosted prompts download the exact release from GitHub.
+
+The [optional Actions template](Docs/install-page.yml.example) is inactive. Changing to an Actions deployment would require installing that workflow and switching the repository’s Pages source.
 
 ## Testing web editors
 
