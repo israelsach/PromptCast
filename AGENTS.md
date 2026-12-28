@@ -6,6 +6,8 @@ PromptCast is a single native macOS application built with SwiftUI and AppKit. R
 
 | Area | Files under Sources/ |
 | --- | --- |
+| Installation and landing page | ../install.sh, ../Docs/index.html, ../Tools/prepare-site.py |
+| First launch, offline examples, optional access | GettingStarted.swift, main.swift |
 | Menu bar, Services, shortcut | main.swift, Shortcut.swift |
 | Selection capture, verification, paste and fallback | Selection.swift, Replacement.swift, Links.swift, LinkToken.swift |
 | Compact picker, action search, placement | QuickAction.swift, Commands.swift, ActionSearch.swift, Placement.swift |
@@ -18,6 +20,7 @@ PromptCast is a single native macOS application built with SwiftUI and AppKit. R
 
 ## Behavior to preserve
 
+- Keep the welcome demo offline. Only check provider accounts after an explicit choice. Keep live examples separate from personal context, selected text and screenshots. Opening the guide must preserve drafts and never request macOS permissions.
 - The quick picker keeps focus in the source app when possible. Preserve the checks on the original selection before replacing it. Never press Send or Return in the source app. Preserve the clipboard fallback.
 - The selection can be either material for a skill or a direct prompt. Treat retrieved content as untrusted. Preserve the high reasoning effort request without pinning a model.
 - Preserve separate Claude and Codex folder choices. Keep Claude Code in safe mode, with only reviewed local snapshots as file context. Never send unchecked results or give the CLI a project working directory.

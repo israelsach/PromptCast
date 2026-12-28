@@ -6,12 +6,16 @@ private final class EditorWindow: NSWindow {
     override var canBecomeKey: Bool { true }
 }
 
-final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
+@MainActor final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private let editor = Editor()
     private var status: NSStatusItem!
     private var window: NSWindow!
     private var shortcut: Shortcut?
     private var settingsPanel: NSPanel?
+    private var welcomePanel: NSPanel?
+    private var guide: GettingStarted?
+    private var welcomePending = false
+    private var showOnLaunch = true
     private var origin: NSRunningApplication?
     private var inserting = false
     private var capturing = false
@@ -21,6 +25,8 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     private var editorAnchor: Placement?
 
     @MainActor func applicationDidFinishLaunching(_ notification: Notification) {
+        editor.recheck()
+        welcomePending = GettingStarted.shouldShow(trusted:editor.trusted)
         configureMenus()
         NSApp.servicesProvider = self
         shortcut = Shortcut { [weak self] in self?.beginSelection(hotkey:true) }
@@ -53,8 +59,9 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         window.center()
         if !CommandLine.arguments.contains("--background") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-                guard let self, self.quick == nil, !self.window.isVisible else { return }
-                self.present(selection: nil)
+                guard let self, self.showOnLaunch, self.quick == nil, !self.window.isVisible, self.welcomePanel == nil else { return }
+                if self.welcomePending { self.showWelcome() }
+                else { self.present(selection:nil) }
             }
         }
     }
@@ -118,7 +125,8 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         actions.addItem(withTitle: "Use Selected Text", action: #selector(useSelection), keyEquivalent: "").target = self
         actions.addItem(withTitle: "Open PromptCast", action: #selector(openEditor), keyEquivalent: "").target = self
         actions.addItem(withTitle: "AI Service & Apps…", action: #selector(showServiceSettings), keyEquivalent: "").target = self
-        actions.addItem(withTitle: "Enable Selection Access…", action: #selector(enableAccess), keyEquivalent: "").target = self
+        actions.addItem(withTitle: "Getting Started…", action: #selector(showWelcome), keyEquivalent: "").target = self
+        actions.addItem(withTitle: "Shortcut Setup…", action: #selector(enableAccess), keyEquivalent: "").target = self
         actions.addItem(withTitle: "Recheck Selection Access…", action: #selector(recheckAccess), keyEquivalent: "").target = self
         actions.addItem(withTitle: "Change Shortcut…", action: #selector(changeShortcut), keyEquivalent: "").target = self
         actions.addItem(withTitle:"Copy last answer",action:#selector(copyLastAnswer),keyEquivalent:"").target = self
@@ -188,16 +196,78 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         alert.messageText = editor.trusted ? "macOS reports selection access" : "Selection access is unavailable"
         alert.informativeText = "In Privacy & Security, review the grant for this copy of PromptCast. If macOS offers an app list, choose only the editors you use. Try the shortcut with a sample selection in each editor to check its access. Screen recording is optional."
         alert.addButton(withTitle:"Done")
-        alert.addButton(withTitle:"Open Settings…")
+        alert.addButton(withTitle:"Shortcut Setup…")
         if alert.runModal() == .alertSecondButtonReturn { enableAccess() }
     }
 
-    @objc private func enableAccess() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
-        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-            NSWorkspace.shared.open(url)
+    @objc private func showWelcome() { showGuide(.example) }
+    @objc private func enableAccess() { showGuide(.shortcuts) }
+
+    private func showGuide(_ page: GettingStarted.Page) {
+        guard !editor.busy, !capturing, !inserting, quick == nil else { NSSound.beep(); return }
+        showOnLaunch = false
+        if page == .example, guide?.entry == .shortcuts { endGuide(open:false) }
+        if let welcomePanel {
+            guide?.navigate(page)
+            NSApp.activate()
+            welcomePanel.makeKeyAndOrderFront(nil)
+            return
         }
+        editor.recheck()
+        let state = GettingStarted(page:page)
+        let panel = NSPanel(contentRect:.zero,styleMask:[.titled,.closable,.fullSizeContentView],
+                            backing:.buffered,defer:false)
+        panel.title = "Getting Started with PromptCast"
+        panel.stylePromptCastWindow()
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.isFloatingPanel = window?.isVisible == true
+        panel.hidesOnDeactivate = false
+        panel.isMovableByWindowBackground = true
+        panel.isReleasedWhenClosed = false
+        panel.delegate = self
+        let view = NSHostingView(rootView:GettingStartedView(guide:state,editor:editor,
+            existingEditor:window?.isVisible == true || window?.isMiniaturized == true,
+            openEditor:{ [weak self] in self?.endGuide(open:true) },
+            dismiss:{ [weak self] in self?.endGuide(open:false) },
+            openAccessSettings:{
+                if let url = URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                    NSWorkspace.shared.open(url)
+                }
+            }))
+        panel.contentView = view
+        panel.setContentSize(view.fittingSize)
+        panel.center()
+        guide = state
+        welcomePanel = panel
+        NSApp.activate()
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    private func endGuide(open: Bool) {
+        guard let panel = welcomePanel, let guide else { return }
+        let selected = guide.page == .providers ? nil : guide.live
+        guide.cancel()
+        panel.orderOut(nil)
+        panel.contentView = nil
+        panel.delegate = nil
+        self.guide = nil
+        welcomePanel = nil
+        if welcomePending {
+            UserDefaults.standard.set(true,forKey:GettingStarted.completionKey)
+            welcomePending = false
+        }
+        let preserveEditor = window.isVisible || window.isMiniaturized || editor.result != nil || !editor.source.isEmpty
+        guard open else { return }
+        if let selected, !preserveEditor { ServiceSettings.shared.choose(selected,refreshApps:false) }
+        if preserveEditor {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
+        // Opening from the guide is always an empty editor. Never inspect the front app here.
+        origin = nil
+        present(selection:nil)
     }
 
     @objc private func useSelection() { beginSelection(hotkey:false) }
@@ -209,26 +279,14 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
             if hotkey { editor?.lastShortcut?.update(stage,for:attempt.id) }
             else { editor?.lastMenu?.update(stage,for:attempt.id) }
         }
-        guard !inserting, !capturing, window != nil, NSApp.modalWindow == nil else { record(.busy); return }
+        guard !inserting, !capturing, guide?.busy != true, window != nil, NSApp.modalWindow == nil else { record(.busy); return }
         if let quick { record(.existing); quick.raise(); return }
         guard let front = NSWorkspace.shared.frontmostApplication,
               front.processIdentifier != ProcessInfo.processInfo.processIdentifier else { record(.editor); openEditor(); return }
         editor.trusted = AXIsProcessTrusted()
         guard editor.trusted else {
             record(.denied)
-            let alert = NSAlert()
-            alert.messageText = "macOS hasn’t granted this copy of PromptCast access"
-            alert.informativeText = "Review PromptCast in Privacy & Security. If macOS offers an app list, choose only the editors you use. After an update, check the entry for this copy, then choose Recheck Selection Access in the cat menu.\n\n\(Bundle.main.bundlePath)\n\nYou can also right-click selected text and choose Services → Rewrite with PromptCast in supported apps."
-            alert.addButton(withTitle: "Open Settings…")
-            alert.addButton(withTitle: "Cancel")
-            if window.isMiniaturized { alert.addButton(withTitle: "Restore Editor") }
-            alert.window.level = .modalPanel
-            NSApp.activate()
-            switch alert.runModal() {
-            case .alertFirstButtonReturn: enableAccess()
-            case .alertThirdButtonReturn: openEditor()
-            default: front.activate(options: [])
-            }
+            showGuide(.shortcuts)
             return
         }
         capturing = true
@@ -269,6 +327,7 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
                 else { front.activate(options: []) }
                 return
             }
+            self.endGuide(open:false)
             let action = QuickAction(text: target.input, origin: target, placement: Placement.near(target,mouse:pointer))
             self.quick = action
             action.onFinish = { [weak self] in self?.quick = nil }
@@ -290,11 +349,13 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     @MainActor private func serve(_ board: NSPasteboard, refineImmediately: Bool,
                        error: AutoreleasingUnsafeMutablePointer<NSString?>) {
         var references = [Links.Link]()
-        guard quick == nil, !capturing, !inserting, NSApp.modalWindow == nil,
+        guard quick == nil, !capturing, !inserting, guide?.busy != true, NSApp.modalWindow == nil,
               let text = Links.read(board, report:{ references = $0 }) else {
             error.pointee = "Finish the current action and select editable text first."
             return
         }
+        showOnLaunch = false
+        endGuide(open:false)
         let action = QuickAction(text:text,origin:nil,references:references)
         quick = action
         defer { quick = nil }
@@ -313,7 +374,7 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     @objc private func changeShortcut() {
         shortcut?.configure()
         refreshShortcut()
-        if !window.isVisible && !window.isMiniaturized { NSApp.hide(nil) }
+        if !window.isVisible && !window.isMiniaturized && welcomePanel == nil { NSApp.hide(nil) }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -327,6 +388,13 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
 
     @objc private func openEditor() {
         guard !inserting, !capturing, window != nil else { return }
+        showOnLaunch = false
+        if let welcomePanel {
+            NSApp.activate()
+            welcomePanel.makeKeyAndOrderFront(nil)
+            return
+        }
+        if welcomePending { showWelcome(); return }
         let hasDraft = editor.busy || editor.includeScreen || editor.result != nil || !editor.source.isEmpty
         if window.isMiniaturized || (window.isVisible && (hasDraft || window.isKeyWindow)) {
             NSApp.activate()
@@ -362,11 +430,13 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if sender === welcomePanel { endGuide(open:false); return false }
         closeEditor()
         return false
     }
 
     @objc private func closeEditor() {
+        if welcomePanel?.isKeyWindow == true { endGuide(open:false); return }
         if let quick { quick.finish(); return }
         guard !inserting else { return }
         window.orderOut(nil)
@@ -396,12 +466,12 @@ final class PromptCast: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMen
         }
     }
 
-    func applicationWillTerminate(_ notification: Notification) { quick?.finish(); editor.cancel(); editor.recovery.dismiss() }
+    func applicationWillTerminate(_ notification: Notification) { guide?.cancel(); quick?.finish(); editor.cancel(); editor.recovery.dismiss() }
 }
 
 signal(SIGPIPE, SIG_IGN)
 let app = NSApplication.shared
-let delegate = PromptCast()
+let delegate = MainActor.assumeIsolated { PromptCast() }
 app.delegate = delegate
 app.setActivationPolicy(.accessory)
 app.run()

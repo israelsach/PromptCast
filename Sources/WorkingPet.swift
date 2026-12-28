@@ -4,6 +4,7 @@ import SwiftUI
 struct WorkingPet: View {
     let activity: WorkActivity
     var compact = false
+    var demo = false
     let stop: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduce
     @State private var hovered = false
@@ -44,7 +45,7 @@ struct WorkingPet: View {
                 let seconds = activity.elapsed
                 VStack(alignment:.leading,spacing:2) {
                     Text(stage).font(.system(size:13,weight:.bold,design:.rounded))
-                    Text("\(activity.provider.rawValue) · \(seconds)s")
+                    Text("\(demo ? "Demo" : activity.provider.rawValue) · \(seconds)s")
                         .font(.system(size:11,weight:.semibold,design:.rounded)).monospacedDigit()
                 }
                 .lineLimit(1).minimumScaleFactor(0.85)

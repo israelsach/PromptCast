@@ -101,12 +101,12 @@ final class ServiceSettings: ObservableObject {
         return provider == .codex && !path.isEmpty ? URL(fileURLWithPath:path,isDirectory:true) : nil
     }
 
-    func choose(_ value: Provider) {
+    func choose(_ value: Provider, refreshApps: Bool = true) {
         guard status[value] == "Signed in", value != provider else { return }
         UserDefaults.standard.set(value.rawValue,forKey:Provider.key)
         provider = value
-        if value == .codex { refresh() }
-        lastReceipt = nil
+        if value == .codex && refreshApps { refresh() }
+        if lastReceipt?.provider != value { lastReceipt = nil }
         message = ""
     }
     func allow(_ services: Set<String>, _ on: Bool) {
@@ -122,26 +122,45 @@ final class ServiceSettings: ObservableObject {
         }
         UserDefaults.standard.set(approved.sorted(),forKey:"PromptCastApprovedApps")
     }
-    func refresh() {
+    func refresh(accountsOnly: Bool = false, check: @escaping (Provider) -> String = ServiceSettings.accountStatus) {
         guard !loading else { return }
-        installedClients = ClaudeApp.installed
-        let discoverCodex = provider == .codex
+        if !accountsOnly { installedClients = ClaudeApp.installed }
+        let discoverCodex = !accountsOnly && provider == .codex
         loading = true
         message = ""
-        DispatchQueue.global(qos:.userInitiated).async {
-            var states = [Provider:String]()
-            for p in Provider.allCases {
-                do { states[p] = try p.signedIn() ? "Signed in" : "Sign in required" }
-                catch { states[p] = "CLI not found" }
+        status = [:]
+        for p in Provider.allCases {
+            DispatchQueue.global(qos:.userInitiated).async {
+                let state = check(p)
+                RunLoop.main.perform(inModes:[.default,.modalPanel]) {
+                    self.status[p] = state
+                    if self.status.count == Provider.allCases.count {
+                        self.finishRefresh(discoverCodex:discoverCodex)
+                    }
+                }
             }
-            let result = discoverCodex && states[.codex] == "Signed in" ? try? ContextServer.discover(apps:true).services : nil
-            let finalStates = states
+        }
+    }
+
+    private func finishRefresh(discoverCodex: Bool) {
+        guard discoverCodex, self.status[.codex] == "Signed in" else {
+            if discoverCodex { self.available = [] }
+            self.loading = false
+            return
+        }
+        DispatchQueue.global(qos:.userInitiated).async {
+            let result = try? ContextServer.discover(apps:true).services
             RunLoop.main.perform(inModes:[.default,.modalPanel]) {
-                self.status = finalStates
-                if discoverCodex { self.available = result ?? [] }
+                self.available = result ?? []
                 self.loading = false
             }
         }
+    }
+
+    private static func accountStatus(_ provider: Provider) -> String {
+        guard (try? provider.executable()) != nil else { return "CLI not found" }
+        do { return try provider.signedIn() ? "Signed in" : "Sign in required" }
+        catch { return "Couldn’t check sign-in" }
     }
     func signIn(_ p: Provider) {
         do {

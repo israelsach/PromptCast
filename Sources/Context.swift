@@ -4,6 +4,7 @@ typealias JSONObject = [String: Any]
 
 struct ContextOptions {
     var apps = false
+    var sampleOnly = false
     var folder: URL?
     var provider: Provider = .codex
     var approved = Set<String>()
@@ -151,7 +152,7 @@ final class ContextServer {
         return (Skill.fromCLI(rows),[])
     }
 
-    private func connect(_ directory: URL, apps: Bool, includeSlack: Bool, approved: Set<String> = []) throws {
+    private func connect(_ directory: URL, apps: Bool, includeSlack: Bool, approved: Set<String> = [], personal: Bool = true) throws {
         try initialize()
         guard let config = try call("config/read", ["includeLayers":false])["config"] as? JSONObject else { throw Self.disconnected }
         let writer = !apps
@@ -169,6 +170,7 @@ final class ContextServer {
                 writerParameters["model"] = model
                 activeRun?.configuredModel = model
             }
+            guard personal else { return }
             let home = ProcessInfo.processInfo.environment["CODEX_HOME"].map { URL(fileURLWithPath:$0) }
                 ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")
             let preferences = [config["instructions"] as? String,config["developer_instructions"] as? String,
@@ -380,9 +382,11 @@ final class ContextServer {
             folder = try FolderReader(url)
             profile.folderGuidance = WritingProfile.guidance(at:url)
         }
-        run.activity.stage = .skills
-        do { profile.skills = try Self.discover(folder:options.folder).skills }
-        catch { run.contextNotice = "Skill discovery is unavailable. No additional skills were loaded." }
+        if !options.sampleOnly {
+            run.activity.stage = .skills
+            do { profile.skills = try Self.discover(folder:options.folder).skills }
+            catch { run.contextNotice = "Skill discovery is unavailable. No additional skills were loaded." }
+        }
         try profile.validate(transform)
         if case let .apply(skill, _) = transform { run.loadedSkills.append(skill) }
         let executable = try CodexRun.executable()
@@ -397,7 +401,7 @@ final class ContextServer {
             run.activity.stage = .connecting
             let server = try launch(executable, directory:directory, run:run, apps:false)
             defer { close(server) }
-            try connect(directory, apps:false, includeSlack:false)
+            try connect(directory, apps:false, includeSlack:false, personal:!options.sampleOnly)
             var connectorProcess: Process?
             defer { if let broker, let connectorProcess { broker.close(connectorProcess) } }
             var messages = [[String:String]]()
@@ -436,7 +440,7 @@ final class ContextServer {
                 }
             }
             try run.checkCancellation()
-            let request = try transform.request(withScreenshot:screenshot != nil, slack:messages, context:true)
+            let request = try transform.request(withScreenshot:screenshot != nil, slack:messages, context:!options.sampleOnly)
             run.activity.stage = .connecting
             return try write(request, screenshot:screenshot)
         } catch {

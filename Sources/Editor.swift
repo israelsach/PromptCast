@@ -232,12 +232,11 @@ struct EditorView: View {
                     showAccessHelp = true
                 } label: {
                     HStack(spacing:4) {
-                        Image(systemName:editor.trusted ? "info.circle" : "exclamationmark.circle")
-                        if !editor.trusted { Text("Recheck").font(.system(size:12,weight:.medium)) }
-                    }.foregroundStyle(editor.trusted ? Ink.secondary : Ink.coral)
+                        Image(systemName:"info.circle")
+                    }.foregroundStyle(Ink.secondary)
                         .frame(minWidth:24,minHeight:28).contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                    .accessibilityLabel(editor.trusted ? "Selection diagnostics and last request" : "Selection access unavailable. Recheck and show diagnostics")
+                    .accessibilityLabel("Selection diagnostics and last request")
                     .help("Check access, shortcut events and the last request")
                     .popover(isPresented:$showAccessHelp) {
                         SelectionStatusView(editor:editor) {
@@ -245,13 +244,15 @@ struct EditorView: View {
                             editor.requestAccess()
                         }
                     }
-                Button(action:editor.changeShortcut) {
+                Button(action:editor.trusted ? editor.changeShortcut : editor.requestAccess) {
                     HStack(spacing:7) {
                         Image(systemName:"keyboard")
-                        KeyHint(editor.shortcutLabel)
+                        if editor.trusted { KeyHint(editor.shortcutLabel) }
+                        else { Text("Shortcuts") }
                     }
-                }.buttonStyle(QuietButton()).accessibilityLabel("Change shortcut \(editor.shortcutLabel)")
-                    .help("Change the shortcut for selected text").disabled(editor.busy)
+                }.buttonStyle(QuietButton())
+                    .accessibilityLabel(editor.trusted ? "Change shortcut \(editor.shortcutLabel)" : "Shortcut options")
+                    .help("Use Services or configure a global shortcut").disabled(editor.busy)
             }.padding(.leading,headerInset).padding(.trailing,14).frame(height:42)
             Rule()
             RecoveryBar(recovery:editor.recovery)
@@ -281,6 +282,8 @@ struct EditorView: View {
         }
         .frame(minWidth:516,minHeight:365).glass()
         .onChange(of:settings.provider) {
+            // An unseen editor must not start personal discovery during onboarding.
+            guard !editor.mode.isEmpty else { return }
             editor.includeScreen = false
             editor.includeSlack = true
             editor.notice = ""
@@ -384,13 +387,10 @@ struct EditorView: View {
                 if let name = editor.target?.app.localizedName, !preview {
                     Text("From \(name)")
                 } else if editor.source.isEmpty && !preview {
-                    if editor.trusted {
+                    if editor.trusted && editor.shortcutLabel != "Unavailable" {
                         Text("Select text in any app and press \(editor.shortcutLabel)")
                     } else {
-                        Button(action:editor.requestAccess) {
-                            Label("Enable selection access…",systemImage:"cursorarrow.click")
-                        }.buttonStyle(.plain).foregroundStyle(Ink.accent)
-                            .help("Allow the shortcut to replace selected text. Right-click Services works without this permission.")
+                        Text("Type here or paste a question")
                     }
                 } else {
                     let count = (editor.result ?? editor.source).count

@@ -28,9 +28,27 @@ The message drafts show live Codex responses in a test editor through macOS Serv
 
 ## Quick start
 
-Choose one installation method. PromptCast requires macOS 14 or later and a signed-in Codex CLI or Claude Code. Save your drafts and quit any running copy before switching versions.
+Choose one installation method. PromptCast requires macOS 14 or later. For live answers, sign in to the Codex CLI or Claude Code. Save your drafts and quit any running copy before switching versions.
 
-### Homebrew (recommended for a local build)
+### Install with Codex or Claude Code
+
+The build 27 installation page offers **Copy prompt** for each assistant. Paste it into a new local session on your Mac. The prompt tells your assistant to verify the named ZIP against a pinned SHA-256 before extraction, review the source, check this Mac, build in a temporary folder and verify the installed app. The offline demo needs no provider account. No sign-in or permission grant is part of installation.
+
+**On a work Mac** check that your organization approves the app, your AI assistant and local builds. If blocked, stop and share this repository and the [release checksums](https://github.com/israelsach/PromptCast/releases) with IT. Keep macOS protections enabled. A local build still needs your organization’s approval.
+
+### First installation from source
+
+From an inspected release ZIP, open Terminal in the enclosed PromptCast folder. You need macOS 14 or newer and compatible Apple Command Line Tools. The first command only checks prerequisites. The installer checks again and stops for a running copy, an existing installation in a standard location, missing tools or a failed build.
+
+```sh
+./install.sh --check
+./install.sh --install
+open "$HOME/Applications/PromptCast.app"
+```
+
+The script builds only the app, uses an ad hoc signature and never requests admin access. For upgrades, use your original installation method after saving any open drafts.
+
+### Homebrew
 
 Install [Homebrew](https://brew.sh/) and the Apple Command Line Tools for your macOS version. Run these commands in Terminal to build PromptCast on your Mac and open it.
 
@@ -47,14 +65,14 @@ If Homebrew reports outdated Command Line Tools, check Software Update or ask yo
 
 ### Download the DMG
 
-[**Download PromptCast for Mac (.dmg)**](https://github.com/israelsach/PromptCast/releases/download/v2.2-build-25/PromptCast-build-25.dmg) · 2.2 build 25 beta · Apple silicon and Intel · macOS 14 or later
+[**Latest published download**](https://github.com/israelsach/PromptCast/releases/latest) · Select the PromptCast DMG for Apple silicon and Intel · macOS 14 or later
 
 1. Open the disk image and drag **PromptCast** to **Applications**. If you already use `~/Applications`, drag it there instead to keep one copy.
 2. Eject the disk image and open the installed app.
 
-This beta is ad hoc signed and has no Apple notarization. macOS may block the first launch. Check the [release checksums](https://github.com/israelsach/PromptCast/releases/tag/v2.2-build-25) and follow [Apple’s guidance for downloaded apps](https://support.apple.com/en-us/102445) and your organization’s policies.
+This beta is ad hoc signed and has no Apple notarization. macOS may block the first launch. Check the [release checksums](https://github.com/israelsach/PromptCast/releases/latest) and follow [Apple’s guidance for downloaded apps](https://support.apple.com/en-us/102445) and your organization’s policies.
 
-### Build from a source checkout
+### Developer build or manual upgrade
 
 For a local build, install Apple Command Line Tools with Swift using `xcode-select --install` if needed. Save open drafts, quit PromptCast and run these commands from the project root in a logged-in desktop session.
 
@@ -66,13 +84,21 @@ open "$HOME/Applications/PromptCast.app"
 
 ### First run
 
-Click the provider name in the editor or choose **AI Service & Apps…** from the menu bar. Use **Sign in…** to start the official CLI login in Terminal. Finish it there, then click **Refresh**. Select a signed-in service. PromptCast stores the service choice locally and never asks for your password or copies credentials.
+Build 26 and newer include an offline walkthrough. Build 25 opens directly in the editor. If you already configured PromptCast or have selection access, open the cat menu and choose **Getting Started…** to try the walkthrough.
 
-Choose **Enable Selection Access…** in the menu bar for the global shortcut. Click **Recheck** beside the shortcut to inspect access without requesting a grant. When access is available, click the info icon there instead. Both show the running build, identifier, location, shortcut registration, last shortcut and menu attempts, and the latest request receipt. The diagnostic panel keeps only session metadata. It never records your selection. In a disposable document, try one of the prompts above with apps, personal style and **Full screen** off and no folder selected. You can also right-click selected text and choose **Services → Rewrite with PromptCast** in supported apps, or open the full editor to preview an answer.
+1. Choose **Brainstorm** or **Calculate** and press **Run demo**. The typing cat appears and a built-in answer replaces the highlighted example. No account, clipboard, other app, Accessibility or Screen Recording access is needed. Press Esc to stop or **Reset** to try again.
+2. For a live example, choose **Use my AI…**. PromptCast checks local CLI sign-in status. Choose a signed-in provider, then press **Ask Codex** or **Ask Claude** to submit the displayed example. Your provider’s normal usage applies. PromptCast adds its standard instructions and skips personal guidance, skills, folders, app reads and screenshots for this example.
+3. Choose **Open editor** to write your own prompt. Check the provider and context controls before submitting. You can skip the walkthrough at any time. Return to an existing editor to resume its draft.
+
+For the quickest in-place test, type “What is 16 plus 7? Return just the number.” in TextEdit. Select the question, right-click and choose **Services → Rewrite with PromptCast**. Choose Ask and press Return. Services works in supported apps without Accessibility. To assign keys to the Service, follow [Apple’s Services guide](https://support.apple.com/guide/mac-help/use-services-in-apps-mchlp1012/mac). Choose a different combination from the global shortcut.
+
+**Sign-in** — Click the provider name in the editor or choose **AI Service & Apps…** from the cat menu. Use **Sign in…** to start the official CLI login in Terminal. Finish it there, then click **Refresh**. Choose a signed-in service. PromptCast stores the service choice locally and never asks for your password or copies credentials.
+
+**Optional global shortcut** — Open **Shortcut Setup…** from the cat menu. In build 25, this item was called **Enable Selection Access…**. The info icon in the editor shows the running build, identifier, location, registration, last shortcut and menu attempts, and latest request receipt. This diagnostic panel keeps only session metadata.
 
 **Your skills** — The default installation leaves your skills untouched. Codex lists enabled personal, project and plugin skills through its CLI. Claude mode lists local writing skills from `~/.claude/skills` (or the configured Claude directory), `~/.agents/skills` and supported user plugins. The source labels **Claude**, **Agents** and **plugin@marketplace** distinguish skills with the same name. Hover over a skill in the picker to see its file path. PromptCast reads the selected skill’s own `SKILL.md` when you run it. The app does not bundle the repository example or use it as a fallback.
 
-**Privacy** — The chosen provider receives the selection, the full instructions of any selected skill and any enabled context. Codex also receives your configured writing guidance and a list of enabled skill names and descriptions. It can load additional relevant skill instructions even with connected apps off. App reads start off. Each provider remembers its own folder until you clear it. Claude shows the proposed source text before sending. Full screen is optional for each request. A link in your selection remains part of the text even if app reads are off. Review the result before sending.
+**Privacy in the editor and picker** — The chosen provider receives the selection, the full instructions of any selected skill and any enabled context. Codex also receives your configured writing guidance and a list of enabled skill names and descriptions. It can load additional relevant skill instructions even with connected apps off. App reads start off. Each provider remembers its own folder until you clear it. Claude shows the proposed source text before sending. Full screen is optional for each request. A link in your selection remains part of the text even if app reads are off. Review the result before sending.
 
 **Troubleshooting** — If the service is missing, install its CLI and sign in. PromptCast checks the ChatGPT and Codex application bundles, common Homebrew locations and the current user's local binary directory. The app uses the CLI’s sign-in, not the presence of an open desktop chat. A missing app connection does not prevent writing. If the writer itself cannot be isolated, the request stops.
 
@@ -177,7 +203,7 @@ To draft a reply using a visible conversation, select a question such as “What
 
 ## Replacing a selection
 
-1. In the cat menu choose **Enable Selection Access…**. Turn on PromptCast in **System Settings → Privacy & Security → Device Control and Data Access** (called **Accessibility** on some macOS versions). If macOS offers app-specific access, choose only the editors you use. Some upgrades show earlier grants under **System & App Protection Override**. Check the entry for the installed copy using **Recheck → Show this copy in Finder**. Choose **Recheck Selection Access…** in the cat menu, then test a disposable selection in each editor. This check reports general access, not each editor’s permissions. Screen recording is separate and optional.
+1. In the cat menu choose **Shortcut Setup… → How it works → Open System Settings…**. Only if you want to enable global selection access, turn on PromptCast in **System Settings → Privacy & Security → Device Control and Data Access** (called **Accessibility** on some macOS versions). If macOS offers app-specific access, choose only the editors you use. Some upgrades show earlier grants under **System & App Protection Override**. Check the entry for the installed copy using **Show this copy in Finder**. Choose **Recheck Selection Access…** in the cat menu, then test a disposable selection in each editor. This check reports general access, not each editor’s permissions. Screen recording is separate and optional.
 2. In a chat composer or another editable field, select the words to replace. Press your PromptCast shortcut (**Control–Option–Space** by default) or use **Use Selected Text** in the menu bar. The action picker shows a scrollable preview of your selection. A minimized draft stays separate.
 3. Choose **Ask Codex** or **Ask Claude** to answer the selected question or follow its instructions. For a saved action, type to filter skills, then use **↑** or **↓** to choose one. You can also click a row.
 4. Click **Run & Replace** or press Return. Keep the original selection in place. The output normally replaces the selection immediately. Review warnings about changed links or missing context before approving replacement. Check your draft before sending it. PromptCast never presses Return in the chat. Esc clears a search, closes an unfiltered picker or stops a running request.
@@ -199,12 +225,12 @@ Click the yellow window button or press **Command–M**. Your draft and result s
 The editor shows the skill and its origin, a file count and an app count above the result. Click the row for details. After in-place replacement, open the cat menu for the last successful request. Only short names and counts appear there. The summary stays in memory for this session.
 
 - Claude counts checked files, including personal style and project guidance. Each checked app excerpt counts separately. A URL alone or a fetched but unchecked item adds zero excerpts.
-- Codex counts distinct files opened through folder reads and distinct apps used. Guidance and folder searches appear separately. The skill list reflects loaded instructions. Codex also receives the available skill inventory.
+- Codex counts distinct files opened through folder reads and distinct apps used. Guidance and folder searches appear separately. The skill list reflects loaded instructions. For requests in the editor and picker, Codex also receives the available skill inventory.
 - A screenshot appears in the details only if one was included.
 
 ## Changing the shortcut
 
-Click the cat icon in the menu bar and choose **Change Shortcut…**, or click the keys at the top right of the editor. Press your preferred combination, then click **Save**. Include Control, Option or Command. Choose an unused combination because global shortcuts can override shortcuts in other apps. **Restore Default** switches back to Control–Option–Space. PromptCast remembers your choice after quitting.
+Click the cat icon in the menu bar and choose **Change Shortcut…**. If selection access is available, you can also click the keys at the top right of the editor. Press your preferred combination, then click **Save**. Include Control, Option or Command. Choose an unused combination because global shortcuts can override shortcuts in other apps. **Restore Default** switches back to Control–Option–Space. PromptCast remembers your choice after quitting.
 
 ## What runs
 
@@ -233,9 +259,17 @@ open "$HOME/Applications/PromptCast.app"
 
 To create a universal disk image, run `./Tools/package-dmg.sh`. It builds both architectures in a temporary directory, verifies the app and image, and prints the SHA-256 digest and output path under `.build/`. Move an existing image aside before packaging the same build again.
 
-By default the build uses an ad hoc signature. To test with a consistent signing identity, use an existing approved Mac code signing identity by setting `PROMPTCAST_SIGN_IDENTITY` to its exact name or fingerprint in your local shell before running `./build.sh`. Signing failures stop the build. No certificate or key belongs in this repository. Use the same approved identity and a dedicated test location across builds. Keep the installed app untouched. Quit other copies after saving drafts and open the exact test bundle. For repeat trials reuse it without moving or rebuilding it. Verify **Recheck → Show this copy in Finder** and the recorded build and registration. A successful signature check alone cannot establish selection access.
+By default the build uses an ad hoc signature. To test with a consistent signing identity, use an existing approved Mac code signing identity by setting `PROMPTCAST_SIGN_IDENTITY` to its exact name or fingerprint in your local shell before running `./build.sh`. Signing failures stop the build. No certificate or key belongs in this repository. Use the same approved identity and a dedicated test location across builds. Keep the installed app untouched. Quit other copies after saving drafts and open the exact test bundle. For repeat trials reuse it without moving or rebuilding it. Verify **Show this copy in Finder** and the recorded build and registration. A successful signature check alone cannot establish selection access.
 
 The internal bundle identifier and folder preference key retain the original names for compatibility with earlier installations. After a rebuild, recheck selection access for the exact copy. Screen recording is separate and optional. To uninstall, quit from the menu bar and remove the app from Accessibility if enabled. For Homebrew, use `brew uninstall promptcast`. For a manual installation, move PromptCast.app from its Applications folder to the Trash.
+
+## Installation page development
+
+From a full checkout, run `Tests/InstallerTest.sh` for synthetic preflight failures. Add `--build` for an isolated installation in a temporary home. The test never launches the app. Tests assume an ordinary macOS user with developer tools.
+
+The static site lives in [Docs](Docs/index.html). Update the version, build and SHA-256 pins in `Docs/release.js` after packaging the source ZIP and DMG. The source kit excludes Docs to avoid a circular checksum. With both assets and SHA256SUMS.txt in one folder, run `python3 Tools/prepare-site.py --preview /path/to/folder` (Python 3.9+). Open `.build/preview/index.html`. The offline preview bundles both downloads. Its prompts use the supplied ZIP. For browser checks use `python3 Tests/SiteTest.py` with Playwright and Chrome installed.
+
+For GitHub Pages, publish the reviewed release assets first. Enable GitHub Actions as the Pages source and manually dispatch **Publish the PromptCast installation page** on main. It verifies both public GitHub downloads against the pinned digests and checksum file before deploying the page, artwork and short demo. The hosted prompts download the exact release from GitHub. A push alone does not deploy anything.
 
 ## Testing web editors
 

@@ -8,7 +8,16 @@ extension CodexRun {
     @MainActor static var reply: ((Result<String,Error>) -> Void)?
     @MainActor func start(_ request: Transform, includeScreen: Bool, includeSlack: Bool, options: ContextOptions,
                           completion: @escaping (Result<String,Error>) -> Void) {
-        precondition(!includeScreen && options.provider == Provider.current)
+        precondition(!includeScreen)
+        if options.sampleOnly {
+            guard case .prompt(let question,nil) = request else { fatalError("Unexpected skill") }
+            precondition(GettingStarted.Example.allCases.contains { $0.question == question })
+            precondition(!includeSlack && !options.enabled && options.approved.isEmpty)
+            precondition(options.claudeSources.isEmpty && options.claudeApps.isEmpty)
+            precondition(activity.provider == options.provider)
+        } else {
+            precondition(options.provider == Provider.current)
+        }
         Self.submissions += 1
         if let skill = request.selectedSkill { loadedSkills = [skill] }
         recordReviewedSources(options.claudeSources)
@@ -45,6 +54,74 @@ extension CodexRun {
                 context:nil,characters:value,charactersIgnoringModifiers:value,isARepeat:false,keyCode:code)!
             if !command || !panel.performKeyEquivalent(with:event) { panel.sendEvent(event) }
             pump()
+        }
+
+        do {
+            precondition(GettingStarted.shouldShow(trusted:false) { _ in nil })
+            precondition(!GettingStarted.shouldShow(trusted:true) { _ in nil })
+            for key in [GettingStarted.completionKey,Provider.key,KeyCombo.preference,ClaudeScope.folderKey] {
+                precondition(!GettingStarted.shouldShow(trusted:false) { $0 == key ? true : nil })
+            }
+            let account = ServiceSettings()
+            let saved = account.approved
+            let guide = GettingStarted(delay:.milliseconds(400))
+            let original = Editor(loader:SkillLoader { _,_,_ in fatalError("Unexpected discovery") })
+            original.source = "Synthetic draft"
+            let welcome = NSPanel(contentRect:.zero,styleMask:[.titled,.closable,.fullSizeContentView],
+                                  backing:.buffered,defer:false)
+            let view = NSHostingView(rootView:GettingStartedView(guide:guide,editor:original,settings:account,
+                openEditor:{ fatalError("Unexpected editor") },dismiss:{ fatalError("Unexpected dismissal") },
+                openAccessSettings:{ fatalError("Unexpected prompt") }))
+            welcome.contentView = view
+            welcome.setContentSize(view.fittingSize)
+            welcome.makeKeyAndOrderFront(nil)
+            pump()
+            key(welcome,36,"\r")
+            precondition(guide.busy && guide.live == nil)
+            key(welcome,53,"\u{1B}")
+            precondition(!guide.busy && guide.answer == nil)
+            for item in GettingStarted.Example.allCases {
+                guide.select(item)
+                guide.run()
+                wait { guide.answer == item.preview }
+            }
+            precondition(account.status.isEmpty && !account.loading && CodexRun.submissions == 0)
+            guide.navigate(.shortcuts)
+            guide.navigate(.access)
+            guide.back()
+            precondition(guide.page == .shortcuts)
+            guide.back()
+            precondition(guide.page == .example)
+            guide.navigate(.providers)
+            account.refresh(accountsOnly:true) { $0 == .codex ? "CLI not found" : "Sign in required" }
+            wait { !account.loading }
+            precondition(account.status[.codex] == "CLI not found" && account.status[.claude] == "Sign in required")
+            account.refresh(accountsOnly:true) { _ in "Signed in" }
+            wait { !account.loading }
+            precondition(account.available.isEmpty && account.approved == saved)
+            let other: Provider = provider == .claude ? .codex : .claude
+            guide.use(other)
+            precondition(CodexRun.submissions == 0 && guide.answer == nil)
+            guide.run()
+            guide.run()
+            precondition(CodexRun.submissions == 1 && guide.activity?.provider == other)
+            let late = CodexRun.reply
+            guide.cancel()
+            guide.run()
+            late?(.success("stale"))
+            precondition(guide.busy && guide.answer == nil)
+            CodexRun.reply?(.success(" "))
+            precondition(!guide.busy && !guide.error.isEmpty)
+            guide.run()
+            CodexRun.reply?(.success("27"))
+            let receipt = ServiceSettings.shared.lastReceipt
+            precondition(receipt?.provider == other && receipt?.details == [] && receipt?.skills == [])
+            precondition(guide.answer == "27" && original.source == "Synthetic draft" && Provider.current == provider)
+            welcome.orderOut(nil)
+            welcome.contentView = nil
+            CodexRun.reply = nil
+            CodexRun.submissions = 0
+            print("PASS • first launch, Return, Esc, two offline demos, account states, sample isolation, late reply and retry.")
         }
 
         let recovery = ServiceRecovery()

@@ -182,7 +182,8 @@ final class CodexRun: @unchecked Sendable {
         return URL(fileURLWithPath: path)
     }
 
-    let activity = WorkActivity()
+    let activity: WorkActivity
+    init(provider: Provider = .current) { activity = WorkActivity(provider:provider) }
     var contextNotice = ""
     var loadedSkills = [Skill]()
     var usedSkills: [URL] { loadedSkills.map(\.file) }
@@ -224,6 +225,12 @@ final class CodexRun: @unchecked Sendable {
     }
 
     func perform(_ input: Transform, screenshot: Data? = nil, includeSlack: Bool = false, options: ContextOptions = ContextOptions()) throws -> String {
+        if options.sampleOnly {
+            guard case .prompt(_,nil) = input, screenshot == nil, !includeSlack,
+                  !options.enabled, options.approved.isEmpty, options.claudeSources.isEmpty, options.claudeApps.isEmpty else {
+                throw DraftError("The guided example requires a plain prompt without extra context.")
+            }
+        }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("PromptCast-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: directory) }

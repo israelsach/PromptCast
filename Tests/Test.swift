@@ -53,6 +53,28 @@ import Foundation
 
     static func main() throws {
         testDiscovery()
+        let sample = Transform.prompt("Synthetic question")
+        let fixtureSkill = Skill(id:"test",file:URL(fileURLWithPath:"/dev/null"))
+        func rejects(_ options: ContextOptions, _ request: Transform = .prompt("Synthetic question"),
+                     image: Data? = nil, slack: Bool = false) {
+            let run = CodexRun()
+            run.cancel() // No provider can run even if validation regresses.
+            do {
+                _ = try run.perform(request,screenshot:image,includeSlack:slack,options:options)
+                preconditionFailure("Unexpected sample context")
+            } catch {
+                precondition(error.localizedDescription.contains("guided example"))
+            }
+        }
+        rejects(.init(sampleOnly:true),sample,image:Data([1]))
+        rejects(.init(sampleOnly:true),slack:true)
+        rejects(.init(sampleOnly:true),.prompt("Synthetic question",skill:fixtureSkill))
+        rejects(.init(sampleOnly:true),.apply(fixtureSkill,to:"Text"))
+        rejects(.init(sampleOnly:true,folder:URL(fileURLWithPath:"/example")))
+        rejects(.init(apps:true,sampleOnly:true))
+        rejects(.init(sampleOnly:true,approved:["github"]))
+        rejects(.init(sampleOnly:true,provider:.claude,claudeApps:[.github]))
+        print("PASS • guided samples reject screenshots, skills, folder context, Slack and app access before execution.")
         let choices = ["my-skill", "text-refinement", "slack-message-composer"].map {
             Skill(id: $0, file: URL(fileURLWithPath: "/dev/null"))
         }

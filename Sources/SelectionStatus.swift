@@ -113,7 +113,7 @@ struct SelectionStatusView: View {
             Text("Use Selected Text menu · " + (editor.lastMenu?.summary ?? "None this session"))
             Text("In supported apps, right-click a selection and choose Services → Rewrite with PromptCast. Services bypasses the shortcut.")
                 .foregroundStyle(.secondary)
-            if !editor.trusted { Button("Enable selection access…",action:enable) }
+            if !editor.trusted { Button("Shortcut options…",action:enable) }
             if let receipt = settings.lastReceipt {
                 Divider()
                 Text("Last request").font(.headline)
