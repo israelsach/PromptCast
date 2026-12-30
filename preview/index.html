@@ -5,13 +5,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101534">
-  <title>PromptCast — One reply. Five windows.</title>
-  <meta name="description" content="Try PromptCast in an editable Slack, WhatsApp or Notes demo. Ask Codex or Claude on your Mac and get answers back in your draft.">
+  <title>PromptCast — Bring Claude and Codex to your draft</title>
+  <meta name="description" content="Try PromptCast in a guided Slack, WhatsApp or Notes demo. Ask Codex or Claude on your Mac and get answers back in your draft.">
   <link rel="icon" href="assets/icon.png">
-  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="site.css?v=c83bc16ba3">
   <script defer src="release.js"></script>
-  <script defer src="site.js"></script>
-  <script defer src="desktop.js"></script>
+  <script defer src="site.js?v=466e52f20f"></script>
+  <script defer src="desktop.js?v=8683c40483"></script>
 </head>
 <body>
 <svg class="icons" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -64,7 +64,7 @@
 <header id="top" class="wrap">
   <a class="brand" href="#top"><svg aria-hidden="true"><use href="#cat"/></svg>PromptCast</a>
   <nav id="links" aria-label="Main">
-    <a href="#how">How it works</a>
+    <a href="#journey">How it works</a>
     <a href="#install">Install with AI</a>
     <a href="#work" class="corporate">Work Mac?</a>
     <a class="repo" href="https://github.com/israelsach/PromptCast" aria-label="GitHub repository"><svg aria-hidden="true"><use href="#github"/></svg>GitHub</a>
@@ -76,131 +76,117 @@
 <section id="playground" class="hero" aria-labelledby="headline">
   <canvas id="sky" aria-hidden="true"></canvas>
   <div class="intro">
-    <h1 id="headline">One reply. <em id="ending">Five windows.</em></h1>
-    <p id="problem">Copy your draft. Switch to Claude. Copy the answer. Wait, which thread was it?</p>
+    <h1 id="headline"><span id="lead">You’re working here.</span> <em id="ending">Your AI is somewhere else.</em></h1>
+    <p id="problem">Every question pulls you out of your draft. PromptCast brings Claude or Codex right to it.</p>
     <div class="actions">
       <button id="try"><svg aria-hidden="true"><use href="#cat"/></svg>Try PromptCast<svg aria-hidden="true"><use href="#arrow"/></svg></button>
-      <button id="replay" hidden><svg aria-hidden="true"><use href="#restore"/></svg>Replay the shuffle</button>
+      <button id="replay" hidden><svg aria-hidden="true"><use href="#restore"/></svg>Replay the detour</button>
       <a id="watch" href="#how"><svg aria-hidden="true"><use href="#play"/></svg>Watch the demo <small>0:48</small></a>
     </div>
   </div>
   <div class="desktop" data-app="slack">
     <div class="stage">
-      <div class="window slack" data-id="slack" data-slot="center">
-        <div class="pane">
-          <div class="titlebar"><i></i><svg><use href="#slack"/></svg>Slack</div>
+      <div class="work-stack" aria-hidden="true">
+        <div class="back-tab files"><i></i></div>
+        <div class="back-tab sheet"><i></i></div>
+        <div class="back-tab dinner"><svg><use href="#whatsapp"/></svg>WhatsApp</div>
+        <div class="back-tab memo"><svg><use href="#notes"/></svg>Notes</div>
+      </div>
+      <div class="scenarios" role="group" aria-label="Choose a prepared example" hidden>
+        <div id="cases"></div>
+        <div class="mobile-cases">
+          <button id="prev-case" aria-label="Previous example"><svg><use href="#arrow"/></svg></button>
+          <select id="scenario" aria-label="Choose a prepared example"></select>
+          <button id="next-case" aria-label="Next example"><svg><use href="#arrow"/></svg></button>
+        </div>
+      </div>
+      <div class="work">
+        <div class="window draft-window">
+          <div class="titlebar"><i></i><svg aria-hidden="true"><use id="app-icon" href="#slack"/></svg><span id="app-name">Slack</span></div>
           <div class="thread">
-            <h3><span>#</span> launch-week</h3>
-            <div class="chat"><svg><use href="#avatar"/></svg><div><b>Maya Chen</b> <time>10:41 AM</time>
-              <p>Can we add a line about signups to Friday’s recap? I want the team to see how much we grew this week.</p></div></div>
-            <div class="chat"><svg><use href="#avatar2"/></svg><div><b>Sam Park</b> <time>10:42 AM</time>
-              <p>We went from 240 to 312. Just checked the dashboard.</p></div></div>
+            <h3 id="channel"># launch-week</h3>
+            <div class="chat"><svg aria-hidden="true"><use href="#avatar"/></svg><div><b id="sender">Maya Chen</b> <time>10:41 AM</time>
+              <p id="message"></p></div></div>
           </div>
-          <div class="snapshot"><div class="tools">B　<i>I</i>　<u>U</u>　<s>S</s>　 │　 ☷　 ☰　 │　 &lt;/&gt;</div>
-            <p>Hey Maya, here’s the line for Friday. <mark id="snippet">Signups went from 240 to 312 this week. What’s the percentage increase? Write one sentence for the team.</mark> I’ll add the chart after lunch.</p>
-            <div class="compose">⊕　Aa　☺　@ <span>➤</span></div>
-          </div>
-        </div>
-      </div>
-      <div class="window claude" data-id="claude" data-slot="nw">
-        <div class="pane">
-          <div class="titlebar"><i></i><svg><use href="#claude"/></svg>Claude</div>
-          <div class="assistant">
-            <div id="blank"><h3><svg><use href="#claude"/></svg> Good morning</h3>
-              <div class="fake-input">How can I help you today?<div>＋ <b>↑</b></div></div>
-            </div>
-            <div id="reply" hidden>
-              <p id="pasted"></p>
-              <p><svg><use href="#claude"/></svg><mark id="answer-line"></mark></p>
-            </div>
+          <div class="snapshot">
+            <div class="tools" aria-hidden="true"><b>B</b>　<i>I</i>　<u>U</u>　<s>S</s>　 │　 ☷　 ☰　 │　 &lt;/&gt;</div>
+            <p id="draft"><span id="prefix"></span><mark id="snippet"></mark><span id="suffix"></span></p>
+            <div class="compose" aria-hidden="true">⊕　Aa　☺　@ <span>➤</span></div>
           </div>
         </div>
+        <div class="interruption window" hidden>
+          <div class="titlebar"><i></i><svg><use id="interruption-icon" href="#whatsapp"/></svg><span id="interrupt-app"></span></div>
+          <h3 id="interrupt-title"></h3>
+          <p id="interrupt-copy"></p>
+        </div>
       </div>
-      <div class="window codex" data-id="codex" data-slot="ne">
-        <div class="pane">
+      <div class="trip" aria-hidden="true">
+        <svg class="arcs" viewBox="0 0 300 240" preserveAspectRatio="none">
+          <defs>
+            <marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="m1 1 7 4-7 4" stroke="white" stroke-width="1.6" fill="none"/></marker>
+          </defs>
+          <path d="M5 85Q150 -20 292 85" marker-end="url(#tip)"/>
+          <path d="M295 155Q150 260 8 155" marker-end="url(#tip)"/>
+        </svg>
+        <div id="switcher"></div>
+      </div>
+      <div class="assistants" aria-hidden="true">
+        <div class="window codex">
           <div class="titlebar"><i></i><svg><use href="#codex"/></svg>Codex</div>
-          <div class="assistant">
-            <p class="task">Fix the signup chart on mobile.</p>
-            <p>The chart now fits on small screens. I checked the layout at three widths.</p>
-            <div class="diff">SignupChart.tsx <b>+12</b> <span>−4</span><br><code>+ maxWidth: '100%'</code></div>
-            <div class="fake-input">Ask a follow-up <b>↑</b></div>
+          <div class="task">Fix the signup chart on mobile.</div>
+          <div class="diff">SignupChart.tsx　<b>+12</b> <span>−4</span><br><code>+ maxWidth: '100%'</code></div>
+        </div>
+        <div class="window claude">
+          <div class="titlebar"><i></i><svg><use href="#claude"/></svg>Claude</div>
+          <div id="blank">
+            <h3><svg><use href="#claude"/></svg> Good morning</h3>
+            <div class="fake-input">How can I help you today?<div>＋ <b>↑</b></div></div>
+          </div>
+          <div id="reply" hidden>
+            <p id="pasted"></p>
+            <p><svg><use href="#claude"/></svg><mark id="answer-line"></mark></p>
           </div>
         </div>
       </div>
-      <div class="window whatsapp" data-id="whatsapp" data-slot="sw">
-        <div class="pane">
-          <div class="titlebar"><i></i><svg><use href="#whatsapp"/></svg>WhatsApp</div>
-          <div class="thread">
-            <h3>Dinner crew</h3>
-            <div class="bubble"><b>Noa</b><p>Thanks for sorting the bill last night! How much do we owe you with tip?</p><time>10:43</time></div>
-            <div class="bubble"><p>Let me work that out now.</p><time>10:44 ✓✓</time></div>
-          </div>
-          <div class="snapshot">＋　<span>Type a message</span>　☺</div>
-        </div>
-      </div>
-      <div class="window notes" data-id="notes" data-slot="se">
-        <div class="pane">
-          <div class="titlebar"><i></i><svg><use href="#notes"/></svg>Notes</div>
-          <div class="thread">
-            <h3>Thursday’s shoot</h3>
-            <p>The studio opens at nine. Get there early so we can set up before Maya arrives.</p>
-            <div class="todo">Confirm the address with Leo</div>
-            <div class="todo">Pack the tripod and spare lenses</div>
-            <div class="todo">Charge the camera batteries</div>
-          </div>
-        </div>
-      </div>
-      <div id="editor" hidden>
-        <div class="field">
-          <div id="mirror" aria-hidden="true"></div>
-          <textarea id="draft" spellcheck="false" aria-label="Editable example draft" aria-describedby="hint" maxlength="2400"></textarea>
-        </div>
-        <div class="controls">
-          <button id="reset" aria-label="Reset this example" title="Reset this example"><svg><use href="#restore"/></svg></button>
-          <button id="edit">Edit</button><button id="undo" hidden>Undo</button>
-          <button id="alternate">Rough draft</button>
-          <button id="invoke" aria-expanded="false" aria-controls="picker"><svg><use href="#cat"/></svg>PromptCast <kbd>⌃⌥ Space</kbd></button>
-        </div>
-        <div id="picker" class="picker" role="group" aria-label="Example actions" hidden>
-          <div class="pick-title"><svg><use href="#cat"/></svg>PromptCast · Demo <button id="cancel" aria-label="Close picker">Esc</button></div>
-          <button id="ask" data-run="ask"><svg><use href="#codex"/></svg>Ask Codex <kbd>↵</kbd></button>
-          <button data-run="claude"><svg><use href="#claude"/></svg>Ask Claude <kbd>↵</kbd></button>
-          <button data-run="refine"><svg><use href="#pen"/></svg>Refine Text <small>Skill</small></button>
-          <button data-run="list"><svg><use href="#list"/></svg>Make a checklist <small>Skill</small></button>
-        </div>
-        <div id="progress" hidden>
-          <div class="pet"><img src="assets/pet-0.png" alt=""><img src="assets/pet-1.png" alt=""></div>
-          <span id="writing">Writing…</span><button id="stop">Stop</button>
-        </div>
-      </div>
+      <span id="parcel" aria-hidden="true" hidden></span>
       <div class="pointer" aria-hidden="true" hidden>
         <svg viewBox="0 0 32 36"><path d="M3 2 27 19 16 20 11 31Z" fill="#11142C" stroke="white" stroke-width="2.5"/></svg>
         <span></span>
       </div>
-    </div>
-    <div class="shelf">
-      <div id="transport" role="group" aria-label="Window switching demo">
-        <button id="playback" aria-label="Pause shuffle"><svg><use href="#pause"/></svg></button>
-        <div id="caption"><kbd id="key">⌘ C</kbd><span id="beat">Copy the question from Slack</span></div>
-        <button id="next" aria-label="Next step"><svg><use href="#arrow"/></svg></button>
+      <div class="toolbox" hidden>
+        <div class="picker" id="picker" role="group" aria-label="PromptCast actions" hidden>
+          <div class="pick-title"><svg><use href="#cat"/></svg>PromptCast <button id="cancel" aria-label="Close picker">Esc</button></div>
+          <button id="ask" data-run="codex"><svg><use href="#codex"/></svg>Ask Codex <kbd>↵</kbd></button>
+          <button data-run="claude"><svg><use href="#claude"/></svg>Ask Claude <kbd>↵</kbd></button>
+          <button data-run="skill"><svg><use href="#pen"/></svg><span id="skill-title"></span><small>Skill</small></button>
+        </div>
+        <div id="progress" hidden>
+          <div class="pet"><img src="assets/pet-0.png" alt=""><img src="assets/pet-1.png" alt=""></div>
+          <span id="writing"></span><button id="stop">Stop</button>
+        </div>
+        <div class="result" hidden>
+          <span id="receipt"></span>
+          <button id="undo"><svg><use href="#restore"/></svg>Undo</button>
+          <button id="rerun">Replay</button>
+        </div>
+        <button id="invoke" aria-controls="picker" hidden><svg><use href="#cat"/></svg>Open PromptCast <kbd>⌃⌥ Space</kbd></button>
       </div>
-      <p id="hint" role="status" aria-live="polite" hidden></p>
-      <div class="dock" role="group" aria-label="Choose a demo app">
-        <button data-demo="slack" aria-label="Slack" aria-pressed="true"><svg><use href="#slack"/></svg></button>
-        <button data-demo="codex" aria-label="Codex" aria-pressed="false"><svg><use href="#codex"/></svg></button>
-        <button data-demo="claude" aria-label="Claude" aria-pressed="false"><svg><use href="#claude"/></svg></button>
-        <button data-demo="whatsapp" aria-label="WhatsApp" aria-pressed="false"><svg><use href="#whatsapp"/></svg></button>
-        <button data-demo="notes" aria-label="Notes" aria-pressed="false"><svg><use href="#notes"/></svg></button>
-      </div>
     </div>
-    <p class="disclosure"><svg><use href="#lock"/></svg>Local demo · No AI calls or messages sent <a href="#demo-info">What can I try?</a></p>
+    <div id="transport" role="group" aria-label="Copy and paste walkthrough">
+      <button id="playback" aria-label="Pause walkthrough"><svg><use href="#pause"/></svg></button>
+      <div id="caption"><kbd id="key">⌘ C</kbd><span id="beat">Copy the question from Slack</span></div>
+      <button id="next" aria-label="Next step"><svg><use href="#arrow"/></svg></button>
+      <span id="counter"></span>
+    </div>
+    <p id="hint" role="status" hidden></p>
+    <p class="disclosure"><svg aria-hidden="true"><use href="#lock"/></svg>Guided demo · Sample answers · Nothing sent <a href="#demo-info">Learn more</a></p>
   </div>
 </section>
 <section id="how" class="band">
   <div class="wrap">
     <div class="film">
       <div>
-        <h2>One shortcut. <br>Same draft.</h2>
+        <h2>See it on a Mac.</h2>
         <p>Watch the typing cat work through a real request on a Mac. The result lands in the original field. You decide when to send it.</p>
         <p class="fine">48 seconds · Includes illustrations and shortened waits</p>
       </div>
@@ -208,24 +194,35 @@
         <video controls playsinline preload="metadata" src="Demo/PromptCast-GitHub.mp4#t=0.5" aria-label="PromptCast on macOS, with music"></video>
       </div>
     </div>
-    <figure class="route" aria-label="How a question becomes a reply">
+    <figure class="route" id="journey" aria-labelledby="journey-title">
       <figcaption>
-        <span>From question to reply</span>
-        <span class="compare" role="group" aria-label="Compare workflows">
-          <button aria-pressed="false" aria-controls="detour">Copy &amp; paste</button>
-          <button aria-pressed="true" aria-controls="direct">PromptCast</button>
-        </span>
+        <h2 id="journey-title">One shortcut. <em>Any draft.</em></h2>
+        <p>Choose an app and an assistant. Follow the selection out and the answer back.</p>
       </figcaption>
-      <ol id="detour" hidden>
-        <li><div class="example keys"><kbd>⌘</kbd><kbd>C</kbd><kbd>⇥</kbd></div><h3>Leave the conversation</h3><p>Copy your question and find the AI window.</p></li>
-        <li><div class="example keys"><kbd>⌘</kbd><kbd>V</kbd><kbd>↵</kbd></div><h3>Ask in another app</h3><p>Paste the question, get the answer and copy the part you need.</p></li>
-        <li><div class="example keys"><kbd>⌘</kbd><kbd>⇥</kbd><kbd>⌘</kbd><kbd>V</kbd></div><h3>Find the right thread</h3><p>Check the channel, select your original text again and paste the answer.</p></li>
-      </ol>
-      <ol id="direct">
-        <li><div class="example"><mark>Growth from 240 to 312?</mark></div><h3>Select your question</h3><p>Highlight just the words you want to replace.</p></li>
-        <li><div class="example keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>Space</kbd></div><h3>Open PromptCast</h3><p>Choose Ask Codex, Ask Claude or a skill.</p></li>
-        <li><div class="example"><span>Signups are up 30%</span><b></b></div><h3>Review it in place</h3><p>Check the answer before sending. If PromptCast can’t replace the selection safely, paste the answer yourself.</p></li>
-      </ol>
+      <div class="map">
+        <svg id="wires" aria-hidden="true"></svg>
+        <div class="nodes sources" role="group" aria-label="Source app">
+          <button data-source="slack"><svg><use href="#slack"/></svg>Slack</button>
+          <button data-source="whatsapp"><svg><use href="#whatsapp"/></svg>WhatsApp</button>
+          <button data-source="notes"><svg><use href="#notes"/></svg>Notes</button>
+        </div>
+        <div class="hub">
+          <div class="orbit"><img src="assets/icon.png" alt=""></div>
+          <strong>PromptCast</strong>
+          <button id="layer" aria-pressed="false"><svg><use href="#pen"/></svg><span></span></button>
+        </div>
+        <div class="nodes models" role="group" aria-label="AI assistant">
+          <button data-model="claude"><svg><use href="#claude"/></svg>Claude</button>
+          <button data-model="codex"><svg><use href="#codex"/></svg>Codex</button>
+        </div>
+      </div>
+      <div class="trace">
+        <div><span id="trace-from"></span><p id="outbound"></p></div>
+        <button id="trace-replay" aria-label="Replay request path" title="Replay request path"><svg><use href="#restore"/></svg></button>
+        <div><span id="trace-to"></span><p id="inbound"></p></div>
+      </div>
+      <p id="trace-label" role="status"></p>
+      <p class="fine">The Mac app uses your signed-in assistant. Skills add instructions. If the selection changes, you can paste the result yourself.</p>
     </figure>
   </div>
 </section>
@@ -264,9 +261,9 @@
     <div><h2 id="start">Getting started</h2><p>Free and open source for macOS 14 or later. Try the offline walkthrough without signing in or granting permissions.</p></div>
     <div class="faqs">
       <details id="demo-info">
-        <summary>What can I type in the web demo?</summary>
-        <p>Choose Try PromptCast. Change the signup numbers in Slack or the tip in WhatsApp. Choose Rough draft and run the Refine Text skill, or in Notes turn your own comma-separated list into a checklist. Highlight any part of a draft to work on just those words.</p>
-        <p>These are sample windows. The page uses local calculations and text rules. It can’t answer open-ended questions or see your real chats. The Mac app uses your signed-in Codex CLI or Claude Code.</p>
+        <summary>Does the web demo use real AI?</summary>
+        <p>The examples use fixed selections and prepared replies. Choose a scenario, try Claude, Codex or a skill, then use Undo to see the original. Nothing you see here is sent to a provider or posted to a chat.</p>
+        <p>On your Mac, you can select your own text and use your signed-in Codex CLI or Claude Code. The installed app can also use your personal skills.</p>
       </details>
       <details id="work">
         <summary>Can I install this on a work Mac?</summary>

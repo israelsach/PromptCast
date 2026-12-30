@@ -1,433 +1,385 @@
 'use strict';
 
-// Simulated windows, local examples only. The shuffle never touches the real clipboard.
-const demos = {
-  slack: {
+// Every selection and response is a local fixture. No user input or provider calls.
+const examples = [
+  {
+    app:'slack', name:'Weekly update', channel:'# launch-week', sender:'Maya Chen',
+    message:'Can you give me a line for Friday’s leadership update? I’d love to show how much signups grew this week.',
     before:'Hey Maya, here’s the line for Friday. ',
-    sample:'Signups went from 240 to 312 this week. What’s the percentage increase? Write one sentence for the team.',
+    selection:'Signups went from 240 to 312 this week. What’s the percentage increase? Write one sentence for the team.',
     after:' I’ll add the chart after lunch.',
-    rough:'hey team, quick heads up that we’re gonna move the launch to friday because we still need to check the signup flow on mobile. maya can you pls test it before lunch and let us know if anything looks off? thx!',
-    polished:'Hi team, we’re moving the launch to Friday so we can check the mobile signup flow. Maya, could you test it before lunch and flag anything that looks off? Thanks!',
-    tip:'Change the signup numbers, or try Refine Text on a rough draft.'
+    codex:'Weekly signups rose 30%, from 240 to 312.',
+    claude:'We had 312 signups this week, up 30% from 240 last week.',
+    skill:'Weekly Recap', result:'Signups · 312 this week, up 72 (+30%) from last week.'
   },
-  whatsapp: {
-    before:'Thanks for last night! ',
-    sample:'I covered the $126 dinner bill. How much does each person owe if we add a 20% tip and split it between 4 people?',
-    after:' You can pay me when we meet next week.',
-    rough:'hi everyone!! i just realized that i left my dark blue jacket at the restaurant last night. if anyone grabbed it by mistake can you pls bring it to practice tomorrow? thx so much',
-    polished:'Hi everyone! I left my dark blue jacket at the restaurant last night. If you picked it up by mistake, could you bring it to practice tomorrow? Thanks so much!',
-    tip:'Edit the bill, tip or group size. Ask either assistant for each share.'
+  {
+    app:'whatsapp', name:'Split dinner', channel:'Dinner crew', sender:'Noa',
+    message:'Thanks for picking up the bill last night! How much do we each owe you with the tip?',
+    before:'I had a great time last night! ',
+    selection:'I covered the $126 dinner bill. How much does each person owe if we add a 20% tip and split it between four people?',
+    after:' Next week, pizza at mine?',
+    codex:'It’s $37.80 each, including the 20% tip.',
+    claude:'With the tip, it came to $151.20 for the four of us. That’s $37.80 each.',
+    skill:'Split the Bill', result:'$126 dinner + $25.20 tip = $151.20 total. $37.80 per person.'
   },
-  notes: {
-    before:'Before we leave for the studio\n',
-    sample:'Make a checklist: charge the camera batteries, pack the tripod and spare lenses, confirm the address with Leo, call Maya about the new start time',
-    after:'',
-    rough:'just a reminder that we’re gonna need a bit more time to set up the lights on thursday. pls ask leo if we can get into the studio half an hour early so we’re ready when maya arrives',
-    polished:'We’ll need extra time to set up the lights on Thursday. Ask Leo if we can get into the studio 30 minutes early so we’re ready when Maya arrives.',
-    tip:'Add an item, then try the checklist skill on the selected list.'
+  {
+    app:'notes', name:'Meeting actions', channel:'Launch review', sender:'Tuesday · 9:30 AM',
+    message:'We have a launch date. I need a short list of decisions and owners for anyone who missed the call.',
+    selection:'Pull out the decision and next steps. We agreed to launch on Friday. Maya will test mobile signup by noon Thursday. Leo will update the help page before launch.',
+    codex:'Decision — Launch Friday.\nMaya — Test mobile signup by Thursday noon.\nLeo — Update the help page before Friday.',
+    claude:'We’re launching Friday. Maya will test mobile signup by noon on Thursday, and Leo will update the help page before launch.',
+    skill:'Meeting Notes', result:'Launch on Friday\n☐ Maya · Test mobile signup by Thursday noon\n☐ Leo · Update the help page before Friday'
+  },
+  {
+    app:'slack', name:'Refine a reply', channel:'Direct message', sender:'Sam Park',
+    message:'I’m still finishing the report. Would it be okay if I sent it over tomorrow morning?',
+    selection:'help me say this kindly. i get that you’re busy but we really need the revenue numbers today or we’ll miss the board deadline. can you pls send just that part by 4?',
+    codex:'I know you’re busy. Could you send just the revenue numbers by 4 today? We need them for the board deadline. Tomorrow works for the rest.',
+    claude:'Tomorrow morning works for the full report. Could you send the revenue numbers by 4 today so we can meet the board deadline? Thanks, Sam.',
+    skill:'Refine Text', result:'Thanks for the heads-up, Sam. Tomorrow works for the report. Could you send just the revenue numbers by 4 today? That’ll help us meet the board deadline.'
+  },
+  {
+    app:'notes', name:'Pitch an idea', channel:'Product ideas', sender:'Customer interviews',
+    message:'Three people lost their place in long reports this week. I’m collecting small experiments to try next sprint.',
+    selection:'Turn this into a short proposal. Let readers bookmark a paragraph and jump back to it when they reopen a report. Start on desktop. How would we know it works?',
+    codex:'Test paragraph bookmarks on desktop. Compare how long returning readers take to find their place with and without a bookmark.',
+    claude:'Help readers pick up where they left off. Try a bookmark beside each paragraph on desktop and measure how quickly people resume reading.',
+    skill:'Product Brief', result:'Problem · Readers lose their place.\nExperiment · Test paragraph bookmarks on desktop.\nMeasure · Time to resume reading after reopening a report.'
   }
-};
-const hero = byId('playground'), desk = hero.querySelector('.desktop');
-const windows = [...desk.querySelectorAll('.window')];
-const switches = [...desk.querySelectorAll('[data-demo]')];
-const draft = byId('draft'), mirror = byId('mirror'), picker = byId('picker');
-const actions = [...picker.querySelectorAll('[data-run]')];
-const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-const hint = text => { byId('hint').textContent = text; };
-const drafts = new Map();
-let app = 'slack', pending = null, job = null, direct = false;
-function resetDraft(key, rough = false) {
-  const demo = demos[key];
-  const value = rough ? demo.rough : demo.before + demo.sample + demo.after;
-  drafts.set(key, {value, start:rough ? 0 : demo.before.length, end:value.length-(rough ? 0 : demo.after.length), undo:null, rough});
-}
-Object.keys(demos).forEach(key => resetDraft(key));
-
-const story = [
-  ['slack','⌘ C','Copy the question from Slack',3200],
-  ['codex','⌘ ⇥','Wrong window. That’s the code.',1900],
-  ['claude','⌘ ⇥','There’s Claude. Find a new chat.',1650],
-  ['claude','⌘ V','Paste the question. Get the answer.',2300],
-  ['whatsapp','⌘ ⇥','A message. Who paid for dinner?',2000],
-  ['claude','⌘ C','Back to Claude. Copy the answer.',1900],
-  ['notes','⌘ ⇥','Where was I writing that reply?',1850],
-  ['slack','⌘ ⇥','Found it. Select the question again.',1700],
-  ['slack','⌘ V','Six switches for one reply.',0]
 ];
-const original = byId('problem').textContent;
+const names = {slack:'Slack',whatsapp:'WhatsApp',notes:'Notes',claude:'Claude',codex:'Codex'};
+const hero = byId('playground'), desk = hero.querySelector('.desktop');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const narrow = matchMedia('(max-width: 800px)');
+const setText = (id, value) => { byId(id).textContent = value; };
+const icon = (id, name) => byId(id).setAttribute('href','#'+name);
 const pointer = desk.querySelector('.pointer');
-// The pointer is part of the story, never an input or a system pointer.
-function pointAtStep() {
-  pointer.hidden = direct || inspecting || reduced.matches || !timer;
-  if (pointer.hidden) return;
-  const key = story[index][0];
-  const stage = desk.querySelector('.stage').getBoundingClientRect();
-  const dock = desk.querySelector('[data-demo="'+key+'"]').getBoundingClientRect();
-  const narrow = stage.width < 720;
-  let x = dock.left + dock.width*.6 - stage.left;
-  let y = dock.top + dock.height*.4 - stage.top;
-  let note = '';
-  if (index === 0 || index === 7) {
-    x = stage.width/2 + (narrow ? 26 : 109);
-    y = stage.height/2 + (narrow ? 86 : 100);
-    note = index === 0 ? 'Copied' : 'Select';
-  } else if (index === 3 || index === 5) {
-    x = stage.width/2 + (narrow ? -18 : 48);
-    y = stage.height/2 + (index === 3 ? -55 : 52);
-    note = index === 3 ? 'Pasted' : 'Copied';
-  }
-  pointer.style.transform = 'translate('+x+'px,'+y+'px)';
-  pointer.querySelector('span').textContent = note;
+const scenario = byId('scenario');
+const picker = byId('picker');
+const actions = [...picker.querySelectorAll('[data-run]')];
+let direct = false, selected = 0, job = null, lastAction = null;
+const initial = ['lead','ending','problem'].map(id=>byId(id).textContent);
+
+function renderDraft(i) {
+  const data = examples[i];
+  desk.dataset.app = data.app;
+  icon('app-icon',data.app);
+  setText('app-name',names[data.app]);
+  setText('channel',data.channel);
+  setText('sender',data.sender);
+  setText('message',data.message);
+  setText('prefix',data.before || '');
+  setText('snippet',data.selection);
+  setText('suffix',data.after || '');
+  desk.classList.remove('answered');
+  byId('draft').scrollTop = 0;
 }
-let index = 0, timer = null, inspecting = false;
-const paneFor = id => windows.find(w => w.dataset.id === id);
-function foreground(id) {
-  // Swap a window into the centre while keeping the other four in their slots.
-  const current = windows.find(w => w.dataset.slot === 'center');
-  const target = paneFor(id);
-  current.dataset.slot = target.dataset.slot;
-  target.dataset.slot = 'center';
-  for (const win of windows) {
-    win.classList.toggle('front',win === target);
-    win.querySelector('.raise').hidden = win === target;
-    win.querySelector('.pane').inert = win !== target;
-  }
-  switches.forEach(b => b.setAttribute('aria-pressed',String(b.dataset.demo === id)));
-  desk.dataset.app = id;
+
+// Each row is one real action in this example, including the two interruptions.
+const detour = [
+  ['slack','⌘ C','Copy the question in Slack.',2900],
+  ['codex','⌘ ⇥','Wrong window. That’s the code.',1800],
+  ['claude','⌘ ⇥','Find Claude. Start a new chat.',1650],
+  ['claude','⌘ V','Paste the question and ask.',2200],
+  ['whatsapp','⌘ ⇥','A message about last night’s dinner.',1950],
+  ['claude','⌘ ⇥','Back to Claude. Where’s the answer?',1550],
+  ['claude','⌘ C','Copy the answer.',1500],
+  ['notes','⌘ ⇥','Was that draft in Notes?',1750],
+  ['slack','⌘ ⇥','Find the Slack thread again.',1500],
+  ['slack','⌘ V','Finally, paste the answer.',0]
+];
+let phase = 0, clock = null;
+const switcher = byId('switcher');
+for (const app of ['slack','whatsapp','notes','codex','claude']) {
+  const tile = document.createElement('span');
+  tile.dataset.tile = app;
+  tile.innerHTML = '<svg><use href="#'+app+'"/></svg>';
+  switcher.append(tile);
+}
+function positionPointer() {
+  if (direct || reduced.matches || pointer.hidden) return;
+  const [app,keys] = detour[phase];
+  const target = keys === '⌘ ⇥' ? switcher.querySelector('[data-tile="'+app+'"]')
+    : app === 'slack' ? byId('snippet') : byId(phase===3 ? 'pasted' : 'answer-line');
+  const box = target.getBoundingClientRect(), stage = pointer.parentElement.getBoundingClientRect();
+  const x = Math.min(stage.width-95,box.left + box.width*.63 - stage.left);
+  const y = box.top + box.height*.7 - stage.top;
+  pointer.style.transform = 'translate('+x+'px,'+y+'px)';
+}
+const parcel = byId('parcel');
+let flight;
+function clearFlight() {
+  if (flight) flight.cancel();
+  flight = null;
+  parcel.hidden = true;
+}
+function carrySelection(back) {
+  const area = parcel.parentElement.getBoundingClientRect();
+  const center = anchor=>{
+    const box=anchor.getBoundingClientRect();
+    return [box.left+box.width/2-area.left,box.top+box.height/2-area.top];
+  };
+  const draft = center(byId('snippet'));
+  const assistant = center(desk.querySelector('.claude'));
+  const [start,end] = back ? [assistant,draft] : [draft,assistant];
+  const middle = center(switcher);
+  if (narrow.matches) middle[0] += back ? -26 : 26;
+  else middle[1] += back ? 88 : -88;
+  const point = ([x,y],scale) => 'translate('+x+'px,'+y+'px) translate(-50%,-50%) scale('+scale+')';
+  parcel.hidden = false;
+  parcel.classList.toggle('back',back);
+  parcel.textContent = back ? '312 signups this week, up 30%…' : 'Signups went from 240 to 312…';
+  flight = parcel.animate([
+    {transform:point(start,.6),opacity:0},
+    {transform:point(middle,1),opacity:1,offset:.38},
+    {transform:point(middle,1),opacity:1,offset:.59},
+    {transform:point(end,.7),opacity:0}
+  ],{duration:1440,easing:'ease-in-out',fill:'both'});
 }
 function playback(playing) {
-  clearTimeout(timer);
-  timer = null;
-  const done = index === story.length-1 && !inspecting;
+  clearTimeout(clock);
+  clock = null;
+  if (!playing && flight) flight.pause();
+  const done = phase === detour.length-1;
   const toggle = byId('playback');
-  toggle.setAttribute('aria-label',playing ? 'Pause shuffle' : done ? 'Replay shuffle' : 'Play shuffle');
+  toggle.setAttribute('aria-label',playing ? 'Pause walkthrough' : done ? 'Replay walkthrough' : 'Play walkthrough');
   toggle.querySelector('use').setAttribute('href',playing ? '#pause' : done ? '#restore' : '#play');
-  hero.classList.toggle('paused',!playing && !direct && !done);
   byId('next').disabled = done;
-  if (playing) timer = setTimeout(()=>step(index+1),story[index][3]);
-  pointAtStep();
-}
-const initialSlots = windows.map(w=>w.dataset.slot);
-function restoreSlots() {
-  windows.forEach((w,i)=>w.dataset.slot = initialSlots[i]);
+  hero.classList.toggle('paused',!playing);
+  if (playing) clock = setTimeout(()=>step(phase+1),detour[phase][3]);
 }
 function step(i, play = true) {
-  index = i;
-  inspecting = false;
-  const [id,keys,caption,ms] = story[i];
-  if (!i || !ms) restoreSlots();
-  foreground(id);
-  byId('key').textContent = keys;
-  byId('beat').textContent = caption;
-  byId('blank').hidden = i >= 3;
-  byId('reply').hidden = i < 3;
-  byId('answer-line').classList.toggle('selected',i >= 5);
-  byId('snippet').textContent = ms ? demos.slack.sample : answer(demos.slack.sample);
-  byId('snippet').classList.toggle('done',!ms);
-  hero.classList.toggle('complete',!ms);
-  byId('problem').textContent = ms ? original : 'Six switches to answer Maya. Try the same question without leaving Slack.';
-  desk.classList.toggle('ping',i === 3);
-  if (play && !reduced.matches) byId('caption').animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:280});
-  playback(play && ms > 0);
-}
-byId('next').onclick = () => step(Math.min(index+1,story.length-1),false);
-byId('playback').onclick = () => {
-  if (timer) playback(false);
-  else step(index === story.length-1 ? 0 : index);
-};
-function chooseWindow(id) {
-  if (direct) {
-    if (demos[id]) showApp(id);
-    return;
+  clearFlight();
+  phase = i;
+  const [app,keys,caption,duration] = detour[i];
+  const past = detour.slice(0,i+1);
+  const switches = past.filter(row=>row[1]==='⌘ ⇥').length;
+  const copies = past.filter(row=>row[1]==='⌘ C').length;
+  setText('counter',switches+(switches===1?' switch':' switches')+'  ·  '+copies+(copies===1?' copy':' copies'));
+  setText('key',keys);
+  setText('beat',caption);
+  desk.dataset.focus = app;
+  desk.classList.toggle('ping',i===3);
+  desk.classList.toggle('answered',!duration);
+  for (const node of switcher.children) node.classList.toggle('active',node.dataset.tile===app);
+  byId('blank').hidden = i>=3;
+  byId('reply').hidden = i<3;
+  byId('answer-line').classList.toggle('selected',i>=6);
+  setText('snippet',duration ? examples[0].selection : examples[0].claude);
+  const notice = desk.querySelector('.interruption');
+  notice.hidden = !['whatsapp','notes'].includes(app);
+  if (!notice.hidden) {
+    const message = examples[app==='whatsapp'?1:2];
+    icon('interruption-icon',app);
+    setText('interrupt-app',names[app]);
+    setText('interrupt-title',message.channel);
+    setText('interrupt-copy',message.message);
   }
-  inspecting = true;
-  foreground(id);
-  playback(false);
-  byId('key').textContent = 'Ⅱ';
-  byId('beat').textContent = 'Pick another window or try PromptCast';
+  pointer.hidden = reduced.matches || !duration;
+  pointer.querySelector('span').textContent = keys==='⌘ C'?'Copied':keys==='⌘ V'?'Pasted':'';
+  positionPointer();
+  if (play && !reduced.matches && (i===2 || i===8)) carrySelection(i===8);
+  if (!reduced.matches) byId('caption').animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:230});
+  playback(play && duration>0);
 }
-switches.forEach(b=>b.onclick = ()=>chooseWindow(b.dataset.demo));
-windows.forEach((win,i)=>{
-  const raise = document.createElement('button');
-  raise.className = 'raise';
-  raise.tabIndex = -1; // The dock provides the keyboard controls.
-  raise.setAttribute('aria-label','Switch to '+win.querySelector('.titlebar').textContent);
-  raise.onclick = ()=>chooseWindow(win.dataset.id);
-  win.append(raise);
-  win.style.setProperty('--phase',(-i*1.85)+'s');
-});
+byId('playback').onclick = () => clock ? playback(false) : step(phase===detour.length-1 ? 0 : phase);
+byId('next').onclick = () => step(Math.min(phase+1,detour.length-1),false);
+document.addEventListener('visibilitychange',()=>{ if (document.hidden && clock) playback(false); });
+reduced.addEventListener('change',()=>{ if (!direct) step(phase,false); });
 hero.addEventListener('pointermove',e=>{
-  if (reduced.matches || e.pointerType !== 'mouse' || hero.classList.contains('paused')) return;
-  const bounds = hero.getBoundingClientRect();
-  desk.style.setProperty('--dx', ((e.clientX/bounds.width-.5)*26)+'px');
-  desk.style.setProperty('--dy', (((e.clientY-bounds.top)/bounds.height-.5)*19)+'px');
+  if (!clock || reduced.matches || e.pointerType!=='mouse') return;
+  const rect=hero.getBoundingClientRect();
+  desk.style.setProperty('--dx', ((e.clientX/rect.width-.5)*22)+'px');
+  desk.style.setProperty('--dy', (((e.clientY-rect.top)/rect.height-.5)*16)+'px');
 });
-reduced.addEventListener('change',()=>{ if (reduced.matches && !direct) playback(false); });
-document.addEventListener('visibilitychange',()=>{ if (document.hidden && timer) playback(false); });
 
+const scenarios = desk.querySelector('.scenarios');
+const toolbox = desk.querySelector('.toolbox');
+const result = desk.querySelector('.result');
+function panel(view) {
+  for (const item of [picker,byId('progress'),result,byId('invoke')]) item.hidden = item!==view;
+}
 function mode(inPlace) {
+  clearFlight();
   direct = inPlace;
-  hero.classList.toggle('direct',direct);
-  hero.classList.remove('complete');
-  desk.classList.remove('ping');
-  byId('ending').textContent = direct ? 'One window.' : 'Five windows.';
-  byId('try').hidden = byId('transport').hidden = direct;
-  byId('replay').hidden = byId('editor').hidden = byId('hint').hidden = !direct;
-  switches.forEach(b => b.hidden = direct && !demos[b.dataset.demo]);
-  restoreSlots();
-}
-function tryDemo(chosen, pick = true) {
-  mode(true);
-  playback(false);
-  byId('problem').textContent = 'Select text right where you’re writing. Ask Claude or Codex, or run one of your skills.';
-  showApp(chosen);
-  if (pick) openPicker();
-  else draft.focus({preventScroll:true});
-  if (desk.getBoundingClientRect().bottom > innerHeight) desk.scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'});
-}
-byId('try').onclick = () => tryDemo(inspecting && demos[desk.dataset.app] ? desk.dataset.app : 'slack');
-for (const key of Object.keys(demos)) {
-  const target = paneFor(key).querySelector(key === 'notes' ? '.thread' : '.snapshot');
-  const start = document.createElement('button');
-  start.className = 'start-edit';
-  start.setAttribute('aria-label','Edit the '+paneFor(key).querySelector('.titlebar').textContent+' example');
-  start.onclick = () => tryDemo(key,false);
-  target.append(start);
-}
-byId('replay').onclick = () => {
-  if (pending) cancelRun();
-  Object.assign(drafts.get(app),snapshot());
-  desk.querySelector('.stage').append(byId('editor'));
-  mode(false);
-  step(0,true);
-  byId('playback').focus({preventScroll:true});
-};
-
-function showApp(key) {
-  if (pending) cancelRun();
-  if (byId('editor').closest('.pane')) Object.assign(drafts.get(app),snapshot());
-  app = key;
-  foreground(app);
-  paneFor(app).querySelector('.pane').append(byId('editor'));
-  loadDraft();
-}
-function loadDraft() {
-  const state = drafts.get(app);
-  restore(state);
-  desk.classList.toggle('answered',!!state.undo);
-  byId('alternate').textContent = state.rough ? 'Question' : 'Rough draft';
-  hint(state.rough ? 'Open PromptCast and try the Refine Text skill.' : demos[app].tip);
-}
-byId('reset').onclick = () => { resetDraft(app); loadDraft(); };
-byId('alternate').onclick = () => {
-  const previous = drafts.get(app);
-  previous[previous.rough ? 'writing' : 'question'] = {...snapshot(),undo:previous.undo};
-  const rough = !previous.rough;
-  resetDraft(app,rough);
-  Object.assign(drafts.get(app),{writing:previous.writing,question:previous.question},rough ? previous.writing : previous.question);
-  loadDraft();
-  openPicker();
-  if (rough) picker.querySelector('[data-run="refine"]').focus({preventScroll:true});
-};
-function syncMirror() {
-  const start = draft.selectionStart, end = draft.selectionEnd;
-  const text = draft.value;
-  const selected = document.createElement('mark');
-  selected.textContent = text.slice(start, end);
-  mirror.replaceChildren(text.slice(0,start), selected, text.slice(end), '\n');
-  mirror.scrollTop = draft.scrollTop;
-  for (const b of desk.querySelectorAll('.controls button:not(#invoke)')) b.disabled = !!job;
-  byId('invoke').disabled = !text.trim() || !!job;
-  byId('undo').hidden = !drafts.get(app).undo || !!job;
-  byId('edit').hidden = !byId('undo').hidden || !!job;
-}
-function snapshot() {
-  return {value:draft.value, start:draft.selectionStart, end:draft.selectionEnd, scroll:draft.scrollTop};
-}
-function restore(state) {
-  draft.value = state.value;
-  draft.setSelectionRange(state.start,state.end);
-  draft.scrollTop = state.scroll || 0;
-  syncMirror();
-}
-byId('undo').onclick = () => {
-  const state = drafts.get(app);
-  if (!state.undo) return;
-  restore(state.undo);
-  state.undo = null;
-  desk.classList.remove('answered');
-  syncMirror();
-  hint('Previous draft restored');
-};
-byId('edit').onclick = () => {
-  draft.focus();
-  const num = draft.value.match(/\d+(?:\.\d+)?/);
-  if (num) draft.setSelectionRange(num.index,num.index+num[0].length);
-  else draft.setSelectionRange(draft.value.length,draft.value.length);
-};
-draft.addEventListener('input', () => {
-  drafts.get(app).undo = null;
-  desk.classList.remove('answered');
-  syncMirror();
-  hint(draft.value.trim() ? 'Highlight a phrase, or run on the whole draft' : 'Try “What’s 18 × 7?” or paste a rough list');
-});
-for (const event of ['select','scroll','blur','keyup','pointerup']) draft.addEventListener(event,syncMirror);
-
-const fmt = n => n.toLocaleString('en-US',{maximumFractionDigits:2});
-const money = n => n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-function checklist(text) {
-  const parts = text.replace(/^(?:make|write|create|turn (?:this|these) into) (?:me )?(?:a )?(?:to.do list|checklist|list)\s*:?\s*/i,'')
-    .split(/[,;\n]+/).map(s => s.trim().replace(/^[-•☐]\s*/, '')).filter(Boolean);
-  if (!parts.length) return null;
-  return parts.map(s => '☐ ' + s[0].toUpperCase() + s.slice(1)).join('\n');
-}
-function refine(text) {
-  const demo = demos[app];
-  if (text === demo.rough) return demo.polished;
-  if (text === demos.slack.sample) return 'Signups rose from 240 to 312 this week. Can you summarize the percentage increase in one sentence for the team?';
-  if (text === demos.whatsapp.sample) return 'I paid $126 for dinner. How much does each of us owe if we add a 20% tip and split the bill four ways?';
-  if (text === demos.notes.sample) return 'Before the shoot, charge the camera batteries, pack the tripod and spare lenses, confirm the address with Leo and call Maya about the new start time.';
-  return text.replace(/\bgonna\b/gi,'going to').replace(/\bjust wanted to let you know that +/gi,'')
-    .replace(/\b(friday|thursday|maya|leo)\b/gi,w=>w[0].toUpperCase()+w.slice(1))
-    .replace(/[^\S\n]+/g,' ').replace(/ +([,.!?])/g,'$1')
-    .replace(/\bpls\b/gi,'please').replace(/\bthx\b/gi,'thanks').replace(/\bi\b/g,'I')
-    .replace(/(^|[.!?]\s+|\n)([a-z])/g, (_,start,char)=>start+char.toUpperCase())
-    .replace(/([a-z0-9])$/i,'$1.');
-}
-// Small, explicit operations keep the example editable without a provider or API key.
-function answer(text) {
-  if (/checklist|to.do list/i.test(text) || (app === 'notes' && /[,;\n]/.test(text))) return checklist(text);
-  const q = text.toLowerCase().replace(/(\d),(?=\d{3}\b)/g,'$1');
-  const nums = (q.match(/\d+(?:\.\d+)?/g) || []).map(Number);
-  if (nums.some(n => !Number.isFinite(n) || n > 1e10)) return null;
-  if (/split|tip|people|ways/.test(q)) {
-    if (/[-−]\s*[$£€]?\s*\d/.test(q)) return null;
-    const people = q.match(/\b(\d+)\s*(?:people|ways|persons|friends)\b/) || q.match(/(?:between|among|split by)\s+(\d+)\b/);
-    const tip = q.match(/([\d.]+)\s*%/);
-    const amount = q.match(/([$£€])\s*(\d+(?:\.\d+)?)/);
-    if (!people || +people[1] < 1 || !nums.length || nums.length !== (tip ? 3 : 2)) return null;
-    const bill = amount ? +amount[2] : nums[0];
-    const total = bill*(1+(tip ? Number(tip[1])/100 : 0));
-    if (!Number.isFinite(total)) return null;
-    return (amount?.[1] || '$')+money(total/+people[1])+' each'+(tip ? ', including the '+tip[1]+'% tip.' : '.');
-  }
-  if (nums.length !== 2) return null;
-  const [a,b] = nums;
-  if (/increase|decrease|growth|change|grow|grew|how much more|how much less|%.*from/.test(q)) {
-    if (/[-−]\s*\d/.test(q)) return null;
-    if (a === 0) return null;
-    if (a !== b && /signups/.test(q)) return 'Weekly signups '+(b>a?'rose ':'fell ')+fmt(Math.abs(b-a)*100/a)+'%, from '+fmt(a)+' to '+fmt(b)+'.';
-    if (a === b) return 'No change (0%).';
-    return 'That’s a '+fmt(Math.abs(b-a)*100/a)+'% '+(b > a ? 'increase' : 'decrease')+', from '+fmt(a)+' to '+fmt(b)+'.';
-  }
-  if (/\d\s*%\s+of\b/.test(q)) return fmt(a*b/100);
-  const expr = q.match(/^(?:(?:what is|what’s|what's|calculate)\s+)?\d+(?:\.\d+)?\s*(plus|minus|times|divided by|[+×x*/÷-])\s*\d+(?:\.\d+)?\??$/);
-  if (!expr) return null;
-  const op = expr[1];
-  if (['+', 'plus'].includes(op)) return fmt(a+b);
-  if (['-', 'minus'].includes(op)) return fmt(a-b);
-  if (['*','×','x','times'].includes(op)) return fmt(a*b);
-  return b ? fmt(a/b) : null;
-}
-
-function openPicker() {
-  if (!direct) return;
-  if (pending || !draft.value.trim()) {
-    if (!pending) { draft.focus(); hint('Type a draft first, or reset the example.'); }
-    return;
-  }
-  if (!draft.value.slice(draft.selectionStart,draft.selectionEnd).trim()) draft.setSelectionRange(0,draft.value.length);
-  pending = snapshot();
-  draft.readOnly = true;
-  syncMirror();
-  desk.classList.add('focused');
-  picker.hidden = false;
-  byId('invoke').setAttribute('aria-expanded','true');
-  actions[0].focus({preventScroll:true});
-  hint('Choose an action for the highlighted text. Press Esc to edit.');
-}
-function finish() {
   clearTimeout(job);
   job = null;
-  pending = null;
-  draft.readOnly = false;
-  picker.hidden = true;
-  byId('invoke').setAttribute('aria-expanded','false');
-  byId('progress').hidden = true;
-  desk.classList.remove('focused');
-  syncMirror();
+  playback(false);
+  hero.classList.toggle('direct',direct);
+  desk.classList.remove('ping');
+  pointer.hidden = desk.querySelector('.interruption').hidden = true;
+  byId('try').hidden = byId('transport').hidden = direct;
+  byId('replay').hidden = byId('hint').hidden = scenarios.hidden = toolbox.hidden = !direct;
+  const copy = direct ? ['Now your AI is','right here.','Choose a scenario. Ask Claude or Codex, or apply a skill to the highlighted text.'] : initial;
+  ['lead','ending','problem'].forEach((id,i)=>setText(id,copy[i]));
 }
+function openPicker(focus = true) {
+  if (!direct || job) return;
+  panel(picker);
+  setText('hint','Choose an action. Only the highlighted words will change.');
+  if (focus) actions[selected===1?0:selected>=3?2:1].focus({preventScroll:true});
+}
+function choose(i,focus = false) {
+  clearTimeout(job);
+  job = null;
+  selected = i;
+  lastAction = null;
+  scenario.selectedIndex = i;
+  for (const [n,b] of [...byId('cases').children].entries()) b.setAttribute('aria-pressed',String(n===i));
+  renderDraft(i);
+  setText('skill-title',examples[i].skill);
+  openPicker(focus);
+}
+examples.forEach(({app,name},i)=>{
+  const b = document.createElement('button');
+  b.dataset.case = i;
+  b.innerHTML = '<svg aria-hidden="true"><use href="#'+app+'"/></svg>';
+  b.append(name);
+  b.setAttribute('aria-label',names[app]+' · '+name);
+  b.onclick = ()=>choose(i);
+  byId('cases').append(b);
+  scenario.add(new Option(names[app]+' · '+name,String(i)));
+});
+scenario.onchange = ()=>choose(scenario.selectedIndex);
+byId('prev-case').onclick = ()=>choose((selected+examples.length-1)%examples.length);
+byId('next-case').onclick = ()=>choose((selected+1)%examples.length);
+byId('try').onclick = ()=>{
+  mode(true);
+  choose(0,true);
+  if (desk.getBoundingClientRect().bottom>innerHeight) desk.scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'});
+};
+byId('replay').onclick = ()=>{
+  mode(false);
+  renderDraft(0);
+  step(0,true);
+  byId('try').focus({preventScroll:true});
+};
 function cancelRun() {
-  if (!pending) return;
-  const prev = pending;
-  finish();
-  restore(prev);
+  clearTimeout(job);
+  job = null;
+  panel(byId('invoke'));
+  setText('hint','Your selection is unchanged. Open PromptCast to try another action.');
   byId('invoke').focus({preventScroll:true});
-  hint('Cancelled. Your draft is unchanged.');
 }
 function run(action) {
-  if (!pending || job) return;
-  const prev = pending;
-  const part = prev.value.slice(prev.start,prev.end);
-  const text = part.trim();
-  const result = action === 'list' ? checklist(text) : action === 'refine' ? refine(text) : answer(text);
-  if (result == null) {
-    hint('This local demo handles math, bill splits and lists. Try a skill for other text.');
-    return;
-  }
-  picker.hidden = true;
-  byId('invoke').setAttribute('aria-expanded','false');
-  byId('progress').hidden = false;
+  if (!direct || job) return;
+  const data = examples[selected];
+  const label = action==='skill' ? data.skill : names[action];
+  lastAction = action;
+  renderDraft(selected);
+  panel(byId('progress'));
+  setText('writing',label+'…');
+  setText('hint','Working on the selection…');
   byId('stop').focus({preventScroll:true});
-  const name = {ask:'Codex',claude:'Claude',refine:'Refine Text',list:'Make a checklist'}[action];
-  byId('writing').textContent = name+' · Writing…';
-  hint('Working on your selection…');
-  const insert = part.replace(text,()=>result);
-  job = setTimeout(() => {
-    if (prev !== pending || draft.value !== prev.value) { cancelRun(); return; }
-    drafts.get(app).undo = prev;
-    finish();
-    draft.setRangeText(insert,prev.start,prev.end,'select');
-    // Keep a replacement near the end of a long draft in view.
-    draft.scrollTop = 0;
-    syncMirror();
-    const marked = mirror.querySelector('mark');
-    if (marked) draft.scrollTop = Math.max(0,marked.offsetTop-24);
+  job = setTimeout(()=>{
+    job = null;
+    setText('snippet',action==='skill' ? data.result : data[action]);
     desk.classList.add('answered');
-    syncMirror();
+    panel(result);
+    setText('receipt',label+' · Replaced in '+names[data.app]);
+    setText('hint','Your draft is ready for review. Nothing was sent.');
     byId('undo').focus({preventScroll:true});
-    hint(name+' demo · Replaced in place. Edit the result, undo or try another app.');
-  },reduced.matches ? 120 : 1150);
-  syncMirror();
+  },reduced.matches ? 125 : 1550);
 }
-actions.forEach(b => b.onclick = () => run(b.dataset.run));
-byId('invoke').onclick = () => pending ? cancelRun() : openPicker();
+actions.forEach(b=>b.onclick = ()=>run(b.dataset.run));
+byId('invoke').onclick = ()=>openPicker();
 byId('cancel').onclick = byId('stop').onclick = cancelRun;
-document.addEventListener('pointerdown',event=>{
-  if (pending && !job && !picker.contains(event.target) && !byId('invoke').contains(event.target)) cancelRun();
-});
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && pending) { e.preventDefault(); cancelRun(); return; }
-  if (e.ctrlKey && e.altKey && e.code === 'Space' && !e.repeat && !steps.open &&
-      (hero.contains(e.target) || document.activeElement === document.body && desk.getBoundingClientRect().bottom > 0)) {
+byId('undo').onclick = ()=>choose(selected,true);
+byId('rerun').onclick = ()=>run(lastAction);
+document.addEventListener('keydown',e=>{
+  if (steps.open || !(hero.contains(e.target) || (e.target===document.body && desk.getBoundingClientRect().bottom>0))) return;
+  if (e.ctrlKey && e.altKey && e.code==='Space' && !e.repeat) {
     e.preventDefault();
-    if (direct) openPicker();
-    else byId('try').click();
+    if (!direct) byId('try').click();
+    else if (!desk.classList.contains('answered')) openPicker();
   }
-  if (!picker.hidden && e.key === 'Tab' && ((e.shiftKey && e.target === byId('cancel')) || (!e.shiftKey && e.target === actions.at(-1)))) {
-    cancelRun();
-    return;
-  }
-  if (!picker.hidden && ['ArrowDown','ArrowUp'].includes(e.key)) {
+  if (!direct) return;
+  if (e.key==='Escape' && (job || !picker.hidden)) { e.preventDefault(); cancelRun(); }
+  if (!picker.hidden && picker.contains(e.target) && ['ArrowDown','ArrowUp'].includes(e.key)) {
     e.preventDefault();
-    const index = actions.indexOf(document.activeElement);
-    actions[(index + (e.key === 'ArrowDown' ? 1 : -1) + actions.length) % actions.length].focus();
+    actions[(actions.indexOf(e.target)+(e.key==='ArrowDown'?1:-1)+actions.length)%actions.length].focus();
   }
 });
-
-byId('pasted').textContent = demos.slack.sample;
-byId('answer-line').textContent = answer(demos.slack.sample);
+renderDraft(0);
+setText('pasted',examples[0].selection);
+setText('answer-line',examples[0].claude);
 step(0,!reduced.matches);
+
+// The map uses the same examples. Paths follow the centres of their real DOM buttons.
+const map = document.querySelector('.map');
+const wires = byId('wires');
+const sourceButtons = [...map.querySelectorAll('[data-source]')];
+const modelButtons = [...map.querySelectorAll('[data-model]')];
+const nodes = [...sourceButtons,...modelButtons];
+const layer = byId('layer');
+let source = 'slack', model = 'claude', withSkill = false;
+const svgNS = 'http://www.w3.org/2000/svg';
+const lines = nodes.map(button=>{
+  const group = document.createElementNS(svgNS,'g');
+  for (const type of ['track','shine','pulse','return']) {
+    const path = document.createElementNS(svgNS,'path');
+    path.classList.add(type);
+    path.setAttribute('pathLength','100');
+    group.append(path);
+  }
+  wires.append(group);
+  const active = ()=>button.dataset.source===source || button.dataset.model===model;
+  const select = ()=>{
+    if (button.dataset.source) source = button.dataset.source;
+    else model = button.dataset.model;
+    drawRoute();
+  };
+  button.onclick = select;
+  button.addEventListener('pointerenter',e=>{
+    if (e.pointerType==='mouse' && !active()) drawRoute(button.dataset.source,button.dataset.model);
+  });
+  button.addEventListener('pointerleave',e=>{
+    if (e.pointerType==='mouse' && !active()) drawRoute();
+  });
+  return group;
+});
+function positionMap() {
+  const base = map.getBoundingClientRect();
+  const center = el=>{
+    const r=el.getBoundingClientRect();
+    return [r.left-base.left+r.width/2,r.top-base.top+r.height/2];
+  };
+  const hub = center(map.querySelector('.orbit'));
+  nodes.forEach((button,i)=>{
+    const p = center(button);
+    const [a,b] = button.dataset.source ? [p,hub] : [hub,p];
+    const [x,y] = a, [u,v] = b, midX=(x+u)/2, midY=(y+v)/2;
+    const bend = narrow.matches ? [x,midY,u,midY] : [midX,y,midX,v];
+    const path = 'M'+a.join(' ')+' C'+bend.join(' ')+' '+b.join(' ');
+    for (const stroke of lines[i].children) stroke.setAttribute('d',path);
+  });
+}
+function drawRoute(from=source,to=model) {
+  nodes.forEach((button,i)=>{
+    const on = button.dataset.source===from || button.dataset.model===to;
+    button.setAttribute('aria-pressed',String(button.dataset.source===source || button.dataset.model===model));
+    button.classList.toggle('lit',on);
+    lines[i].classList.toggle('lit',on);
+    lines[i].classList.toggle('second',!!button.dataset.model);
+  });
+  const item = examples.find(e=>e.app===from);
+  layer.setAttribute('aria-pressed',String(withSkill));
+  layer.querySelector('span').textContent = (withSkill?'✓ ':'+ ')+item.skill;
+  layer.setAttribute('aria-label','Include '+item.skill+' skill');
+  setText('trace-from','Selected in '+names[from]);
+  setText('trace-to','Returned to '+names[from]);
+  setText('outbound',item.selection);
+  setText('inbound',withSkill ? item.result : item[to]);
+  setText('trace-label',names[to]+(withSkill?' with the '+item.skill+' skill.':' with the selection alone. Add a skill under the cat to change the instructions.'));
+  // Restart the outbound and return highlights together, including on replay.
+  for (const animation of wires.getAnimations({subtree:true})) animation.currentTime=0;
+}
+layer.onclick = ()=>{ withSkill=!withSkill; drawRoute(); };
+byId('trace-replay').onclick = ()=>drawRoute();
+new ResizeObserver(positionMap).observe(map);
+narrow.addEventListener('change',positionMap);
+drawRoute();
+new IntersectionObserver(([entry])=>map.classList.toggle('playing',entry.isIntersecting)).observe(map);
 
 // Draw a repeatable dusk landscape just on resize, independent of the animation.
 function paintSky() {
@@ -445,7 +397,7 @@ function paintSky() {
     ctx.fillStyle = gradient;
     ctx.fillRect(0,0,w,h);
   }
-  fill([[0,'#0f1535'],[.24,'#202f6f'],[.42,'#495acc'],[.54,'#a082d5'],[.65,'#fc998c'],[.735,'#ffcb98'],[1,'#181d4d']]);
+  fill([[0,'#0f1535'],[.24,'#222c69'],[.42,'#4656b4'],[.54,'#8576d5'],[.65,'#ec919e'],[.735,'#ffcb98'],[1,'#181d4d']]);
   for (let i=0;i<w/2;i++) {
     ctx.globalAlpha = rand()*.65;
     ctx.fillStyle = '#fffbf0';
@@ -454,11 +406,11 @@ function paintSky() {
     ctx.fill();
   }
   ctx.globalAlpha=1;
-  if (w>950) {
+  if (w>1200) {
     const moon = new Path2D();
     moon.arc(0,0,20,0,Math.PI*2);
     ctx.save();
-    ctx.translate(w*.915,h*.213);
+    ctx.translate(w*.94,h*.26);
     ctx.clip(moon);
     ctx.fillStyle='#ffddbd';
     moon.moveTo(27,-9);
@@ -517,4 +469,4 @@ function paintSky() {
   ridge(.92,'#10142c',92,70);
   fill([[.65,'#0b0e1c00'],[.82,'#0b0e1cbb'],[1,'#0b0e1c']]);
 }
-new ResizeObserver(()=>{ paintSky(); pointAtStep(); }).observe(hero);
+new ResizeObserver(()=>{ paintSky(); positionPointer(); }).observe(hero);

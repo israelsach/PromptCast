@@ -100,12 +100,3 @@ document.addEventListener('keydown',e => {
     menu.focus();
   }
 });
-const routes = document.querySelectorAll('.compare button');
-for (const button of routes) {
-  button.onclick = () => {
-    for (const route of routes) {
-      byId(route.getAttribute('aria-controls')).hidden = button !== route;
-      route.setAttribute('aria-pressed',String(button === route));
-    }
-  };
-}
