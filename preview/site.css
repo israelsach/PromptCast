@@ -21,7 +21,7 @@ svg.icons {position:absolute}
 kbd,time,small {font:12px/16px var(--mono);font-variant-numeric:tabular-nums}
 kbd {padding:4px 8px;border-radius:4px;background:#ffffff14}
 .wrap {width:min(89%,1320px);margin-inline:auto}
-header,nav,.brand,.repo,.btn,.watch,.actions,.choice,.choices,.ai-top,footer,.titlebar,.disclosure,.pick-title,#progress,.picker button {display:flex;align-items:center;gap:8px}
+header,nav,.brand,.repo,.btn,.watch,.actions,.choice,.choices,.ai-top,footer,.titlebar,.pick-title,#progress,.picker button {display:flex;align-items:center;gap:8px}
 header {height:var(--nav);justify-content:space-between;position:relative;z-index:10}
 .brand {font-size:24px;font-weight:600;letter-spacing:-.03em}
 .brand svg {width:36px;height:32px;color:white}
@@ -37,7 +37,6 @@ p {color:var(--sub);line-height:1.55;text-wrap:pretty}
 .film,.guide,.ai-top {display:grid;grid-template-columns:36% 56%;justify-content:space-between;align-items:center}
 h2 {font-size:clamp(36px,4.2vw,64px);font-weight:500;line-height:1.06;letter-spacing:-.04em;text-wrap:balance}
 h2+p {margin-top:20px;font-size:18px}
-.fine {font-size:13px;color:var(--mute);margin-top:20px}
 .screen {border-radius:16px;overflow:hidden;background:black;border:1px solid var(--line)}
 video {width:100%;display:block;aspect-ratio:16/9;background:black}
 #install,.guide {padding:88px 0;scroll-margin:8px}
@@ -126,7 +125,7 @@ dialog a {display:block;color:var(--accent);margin-top:8px}
 .intro {margin:clamp(14px,2.8vh,48px) auto 0;text-align:center;width:94%;position:relative;z-index:2}
 h1 {text-wrap:balance;font:500 clamp(40px,5.65vw,90px)/1.05 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.056em}
 h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roman",serif;color:#ffceaf;letter-spacing:-.047em;white-space:nowrap}
-#problem {max-width:760px;font-size:clamp(17px,1.38vw,21px);color:#f2f3ff;letter-spacing:-.015em;line-height:1.42;margin:14px auto 0;text-wrap:balance}
+#problem {max-width:760px;min-height:2.84em;font-size:clamp(17px,1.38vw,21px);color:#f2f3ff;letter-spacing:-.015em;line-height:1.42;margin:14px auto 0;text-wrap:balance}
 .actions {justify-content:center;margin-top:20px;gap:26px}
 .actions button,#watch {display:inline-flex;align-items:center;justify-content:center;min-height:48px;gap:10px;font-size:16px;font-weight:550}
 .actions button {padding:0 20px;border-radius:13px;background:#ffcaad;color:#1b1630;--bg:#ffcaad;box-shadow:inset 0 1px #ffffff9c,0 6px 20px #10133a33;transition:transform .25s,background-color .2s}
@@ -144,21 +143,29 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
   position:relative;isolation:isolate;margin:24px auto 18px;
   width:min(92%,1380px);height:clamp(422px,51vh,500px);
 }
-.work,.work-stack,.assistants,.trip,.scenarios,.toolbox {position:absolute;top:50%;transform:translate(-50%,-50%)}
-.work,.work-stack {left:20.5%;width:38%;max-width:520px}
-.work-stack {height:320px;transition:transform .55s,opacity .32s}
-.work {z-index:3;transform:translate(-50%,-45%);transition:transform .8s cubic-bezier(.22,.85,.17,1),left .8s cubic-bezier(.22,.85,.17,1)}
+.work,.assistants,.trip,.scenarios,.toolbox {position:absolute;top:50%;transform:translate(-50%,-50%)}
+.work {left:20.5%;width:38%;max-width:520px}
+.work-stack {position:absolute;inset:0;z-index:-1;pointer-events:none;transition:transform .55s,opacity .32s}
+.work {z-index:3;isolation:isolate;transform:translate(-50%,-43%);transition:transform .8s cubic-bezier(.22,.85,.17,1),left .8s cubic-bezier(.22,.85,.17,1)}
 .window,.back-tab {border-radius:17px;box-shadow:0 1px 1px #2021484d,0 12px 28px -8px #14132955,0 30px 70px -18px #0a0a2780,inset 0 0 0 1px #ffffff38}
 .window {background:var(--paper,#fff);color:var(--text,#252532);text-align:left;line-height:1.4;font-size:15px;overflow:hidden}
 .window p {color:inherit;line-height:inherit;text-wrap:wrap}
-.back-tab {position:absolute;top:-30px;width:65%;height:74%;display:flex;align-items:flex-start;justify-content:center;gap:7px;padding-top:12px;color:white;font-weight:550;font-size:14px;transform:translate(var(--dx),var(--dy)) rotate(var(--tilt));animation:float 6s ease-in-out infinite alternate;transition:transform .45s}
+/* Overlapping title bars stay attached to the top of the draft as text wraps. */
+.back-tab {
+  position:absolute;top:-77px;width:35%;height:63%;display:flex;align-items:flex-start;
+  gap:6px;padding:9px 0 0 4%;color:white;font-size:14px;font-weight:550;
+  transform-origin:top left;transform:translate(calc(var(--dx) * .45),calc(var(--dy) * .28)) rotate(var(--tilt));
+  animation:drift 5s ease-in-out infinite alternate;transition:transform .45s
+}
 .back-tab svg {width:19px;height:19px}
-.back-tab i {background:#83caff;border-radius:4px;width:19px;height:16px}
-.files {background:#2c3257;--tilt:-11deg;left:-3%;top:-44px}
-.sheet {background:#292139;--tilt:11deg;right:-5%;top:-47px;animation-delay:-4s}
-.sheet i {background:#a0edb8}
-.dinner {--tilt:-6deg;background:#11584c;left:-4%;animation-delay:-2s;justify-content:start;padding-left:12%}
-.memo {--tilt:6deg;background:#fff2bc;color:#50442f;right:-4%;animation-delay:-5s;justify-content:end;padding-right:14%}
+.discord {left:-3%;top:-62px;--tilt:-7deg;background:#37375f;animation-delay:-1s}
+.safari {left:24%;--tilt:-3deg;background:#d5e4f5;color:#243959;animation-delay:-3s}
+.teams {left:48%;top:-82px;--tilt:3deg;background:#424875;animation-delay:-5s}
+.messages {right:-3%;top:-62px;--tilt:7deg;transform-origin:top right;width:31%;background:#e9e9f2;color:#242b45;animation-delay:-2s}
+.dinner,.memo {width:64%;height:70%;top:-32px;justify-content:center;padding:8px 0 0}
+.dinner {--tilt:-2deg;background:#11584c;left:-4%;animation-delay:-2s;padding-right:15%}
+.memo {--tilt:2deg;background:#fff2bc;color:#50442f;right:-4%;animation-delay:-5s;transform-origin:top right;padding-left:15%}
+@keyframes drift {from{translate:0 -2px}to{translate:0 3px}}
 @keyframes float {from{translate:0 -5px}to{translate:0 6px}}
 @keyframes appear {from{opacity:0;transform:translateY(9px) scale(.96)}to{opacity:1;transform:none}}
 @keyframes bounce {50%{translate:0 -9px}}
@@ -241,13 +248,11 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
 #transport button,.mobile-cases button,#trace-replay {border-radius:50%;display:grid;place-items:center;width:40px;height:40px;background:#10163370;border:1px solid #ffffff50}
 #transport button:hover,.mobile-cases button:hover,#trace-replay:hover {background:#ffffff35}
 #counter {font:14px var(--mono);color:#ffcfb8;padding:5px 0 5px 20px;margin-left:20px;border-left:1px solid #ffffff45;min-width:223px}
-.disclosure {justify-content:center;margin-top:12px;color:#bec4d8;font-size:13px;gap:6px}
-.disclosure svg {width:13px;height:13px}
 .compare-mode,.swipe-tip,#mobile-watch {display:none}
 
 /* The same draft glides to the centre, the switcher folds into the picker. */
 .direct .work {left:50%;transform:translate(-50%,-50%)}
-.direct .work-stack {transform:translate(-120%,-62%) scale(.65);opacity:0}
+.direct .work-stack {transform:translateY(8%) scale(.85);opacity:0}
 .direct .assistants,.direct .trip {opacity:0;pointer-events:none;transform:translate(-65%,-50%) scale(.12)}
 .scenarios,.toolbox {z-index:5}
 .scenarios {left:15%;width:24%;max-width:254px}
@@ -291,6 +296,16 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
 .pet img+img {visibility:hidden;animation:tap .28s steps(1) infinite}
 @keyframes tap {0%,100%{visibility:hidden}50%{visibility:visible}}
 #writing {font-size:14px}
+#pause-tour {display:flex;align-items:center;gap:8px;border-radius:24px;padding:10px 16px;min-height:42px;margin:0 auto 8px;background:#10163370;border:1px solid #ffffff50;font-size:14px}
+#pause-tour:hover {background:#ffffff35}
+.tour .picker [data-run=claude] {animation:choose .95s .6s both}
+.tour .picker [data-run=claude] kbd {visibility:visible}
+@keyframes choose {
+  0% {background:transparent}
+  40%,100% {background:#4c517c;box-shadow:inset 0 0 0 1.5px #ffc3a7}
+  89% {transform:scale(1)}
+  96% {transform:scale(.95)}
+}
 #hint {text-align:center;padding:4px 12px;line-height:1.4;text-wrap:balance}
 #receipt {display:block;padding:8px 7px 14px;line-height:1.4}
 .result button {display:inline-flex;align-items:center;gap:7px;justify-content:center;min-height:38px;width:48%;font-size:14px}
@@ -334,7 +349,6 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
 .hub strong {position:relative;font-size:21px;letter-spacing:-.04em}
 #layer {pointer-events:auto;border-radius:11px;border:1px solid #baa8ff5e;color:#e2dcff;background:#201e42;display:flex;align-items:center;justify-content:center;min-height:40px;padding:6px 14px;font-size:14px}
 #layer[aria-pressed=true],#layer:hover {background:#494079;border-color:#dfd9ff;color:white}
-#context-note {font-size:15px;color:#ffd4bb;min-height:48px;text-wrap:balance;max-width:850px;margin:auto}
 
 #wires {position:absolute;inset:0;width:100%;height:100%;z-index:-1;overflow:visible;pointer-events:none}
 #wires path {stroke-width:1.6px;stroke:#414a75;fill:none}
@@ -357,8 +371,6 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
 .trace span {font-weight:550;color:#a5edff}
 .trace div:last-child span {color:#ffd0b7}
 .trace p {margin-top:6px;font-size:16px;color:#e1e6fb;white-space:pre-line}
-#trace-label {margin:32px auto 0;color:#dedaff;font-size:15px}
-.route .fine {margin-top:12px;text-wrap:balance}
 
 @media(min-width:801px) and (max-height:825px) {
   :root {--nav:66px}
@@ -375,7 +387,7 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
 }
 @media(max-width:1170px) {
   .stage {width:94%}
-  .work,.work-stack {width:40%}
+  .work {width:40%}
   .assistants {width:37%}
   .trip {width:19%;height:53%}
   .window {font-size:14px}
@@ -394,11 +406,13 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
   #switcher span {width:3.1vw}
   #problem {max-width:80%}
 }
+@media(min-width:801px) and (max-width:1050px) {
+  .back-tab {font-size:12px;gap:4px;padding-left:2%}
+  .back-tab svg {width:16px;height:16px}
+}
 @media(min-width:801px) and (max-width:960px) {
   .stage {height:462px}
   .chat svg,.tools,.diff,.picker [data-run] kbd,#invoke kbd {display:none}
-  .back-tab {font-size:13px}
-  .work-stack {height:350px}
   .assistants .window {width:99%}
   .task {font-size:13px}
   #switcher {gap:1px;padding:4px}
@@ -432,12 +446,26 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
   .stage {width:min(92%,480px);height:auto;margin:0 auto;display:flex;align-items:center;flex-direction:column;gap:10px;touch-action:pan-y pinch-zoom}
   .work,.scenarios,.toolbox,.trip {position:relative;top:auto;left:auto;transform:none;max-width:none;width:100%}
   .direct .work {left:auto;transform:none}
-  .work-stack,.arcs,.pointer,.codex,.interruption,.direct .assistants,.direct .trip {display:none}
+  .direct .work-stack,.arcs,.pointer,.codex,.interruption,.direct .assistants,.direct .trip {display:none}
   .trip {order:-1;height:42px;display:flex;justify-content:center;align-items:center;gap:12px}
-  .trip:before,.trip:after {color:#ffffffaa;font-size:14px}
-  .trip:before {content:"Slack"}
-  .trip:after {content:"Claude"}
-  [data-focus=slack] .trip:before,[data-focus=claude] .trip:after {color:white;font-weight:600}
+  .back-tab {
+    width:22%;height:46%;top:-38px;padding:7px 8px;font-size:0;gap:0;
+    border-radius:12px;box-shadow:0 3px 12px #1116374d,inset 0 0 0 1px #ffffff42
+  }
+  .back-tab svg {width:20px;height:20px}
+  .discord {left:0;--tilt:-6deg}
+  .safari {left:9%;top:-32px;--tilt:-4deg}
+  .dinner {left:18%;top:-35px;--tilt:-2deg;justify-content:start;width:12%}
+  .messages,.teams,.memo {justify-content:end;transform-origin:top right}
+  .messages {right:0;--tilt:6deg}
+  .teams {z-index:1;left:auto;right:9%;top:-32px;--tilt:4deg}
+  .memo {z-index:2;right:18%;top:-35px;--tilt:2deg;width:12%}
+  /* Keep the next section still while the transport swaps with the picker. */
+  .tour .toolbox {min-height:104px}
+  .tour .swipe-tip {display:none}
+  .hero:not(.direct) .swipe-tip {min-height:62px}
+  .tour :is(.skill-head,#skills) {display:none}
+  .tour #pause-tour {margin:6px auto 0}
   #switcher {padding:3px 5px;gap:26px;border-radius:12px}
   #switcher:after {content:"→";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:white}
   [data-return=true] #switcher:after {content:"←"}
@@ -468,11 +496,10 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
   .desktop[data-app=slack] #draft {min-height:5.6em}
   .draft-window {padding-bottom:10px}
   .compose {margin-top:6px}
-  #transport {flex-wrap:wrap;width:min(100%,444px);row-gap:10px;margin:16px auto}
+  #transport {flex-wrap:wrap;min-height:68px;width:min(100%,444px);row-gap:10px;margin:16px auto}
   #caption {width:calc(100% - 96px);font-size:14px;gap:8px;padding:0 10px;line-height:1.25}
   #key {min-width:42px;font-size:14px;padding:4px}
   #counter {width:100%;border:0;text-align:center;margin:0;padding:0;font-size:13px}
-  .disclosure {font-size:12px;gap:4px;flex-wrap:wrap;padding:0 8px}
   .swipe-tip {display:block;font-size:13px;text-align:center;color:#fff;margin:10px auto 0}
   .direct .scenarios,.direct .toolbox {animation:appear .35s ease-out}
   .toolbox {overflow-anchor:none}
@@ -538,7 +565,6 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
   #draft {font-size:14px}
   #skills [data-run] {font-size:13px}
   #skills [data-run] svg {display:none}
-  .disclosure {font-size:11px}
 
   #reply p+p {font-size:15px}
 
@@ -559,6 +585,8 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
   #transport {margin-top:12px;row-gap:7px}
   .desktop {padding-top:7px}
   .stage {gap:8px}
+  .tour .pick-title {display:none}
+  .tour #pause-tour {margin:4px auto 0}
   .assistants {height:calc(100% - 50px);top:50px}
   #reply {padding:10px}
   #pasted {font-size:13px}
@@ -566,6 +594,9 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
   #blank {padding:15px}
   .fake-input {margin-top:12px}
   .fake-input div {margin-top:10px}
+}
+@media(max-width:360px) {
+  .hero:not(.direct) #draft,.hero.tour #draft {min-height:5.6em}
 }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation:none!important;transition:none!important}

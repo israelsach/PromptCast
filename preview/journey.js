@@ -10,16 +10,16 @@ const surfaces = [
   ['vscode','VS Code',6], ['safari','Safari',0]
 ];
 const contextTypes = [
-  ['github','GitHub','both','Review an issue or PR. Claude uses the linked title, state and description.'],
-  ['slack','Slack','both','Read the specific message or reply you link, without searching other conversations.'],
-  ['folder','Project files','both','Use relevant excerpts from a folder you choose.'],
-  ['style','Writing style','both','Apply your personal writing guidance. Claude lets you review it first.'],
-  ['gmail','Gmail','codex','Find the date a supplier promised in an email.'],
-  ['drive','Drive','codex','Look up a figure in a Google Drive report.'],
-  ['docs','Google Docs','claude','Fetch a linked document, review its text and check the excerpt to include it.'],
-  ['calendar','Google Calendar','codex','Check the time of your next team meeting.'],
-  ['icloud','iCloud Calendar','codex','Look up a calendar event before replying.'],
-  ['space','ChatGPT Space','codex','Find a project note in the space you approved.']
+  ['github','GitHub','both'],
+  ['slack','Slack','both'],
+  ['folder','Project files','both'],
+  ['style','Writing style','both'],
+  ['gmail','Gmail','codex'],
+  ['drive','Drive','codex'],
+  ['docs','Google Docs','claude'],
+  ['calendar','Google Calendar','codex'],
+  ['icloud','iCloud Calendar','codex'],
+  ['space','ChatGPT Space','codex']
 ];
 const map = document.querySelector('.map');
 const wires = byId('wires');
@@ -91,7 +91,6 @@ function trace(from=source,to=model,key=contextKey) {
   });
   positionMap(to);
   const [,label,index]=surfaces.find(row=>row[0]===from);
-  const context=contextTypes.find(row=>row[0]===key);
   const item=examples[index];
   const skill=Object.keys(item.skills)[0];
   layer.setAttribute('aria-pressed',String(withSkill));
@@ -101,10 +100,6 @@ function trace(from=source,to=model,key=contextKey) {
   setText('trace-to','Returned to '+label);
   setText('outbound',item.selection);
   setText('inbound',withSkill ? item.skills[skill] : item[to]);
-  setText('trace-label',names[to]+(withSkill?' with the '+skill+' skill':' · Select a skill under the cat to change the reply.'));
-  setText('context-note',context
-    ? context[1]+' · '+(context[2]==='both'?'Claude and Codex':names[context[2]]+' only')+' — '+context[3]
-    : 'Explore an optional source to see how it can help. You choose what to share.');
   for (const animation of wires.getAnimations({subtree:true})) animation.currentTime=0;
 }
 function routeFor(button) {

@@ -51,6 +51,59 @@ const phoneDetour = [
 ];
 let detour = narrow.matches ? phoneDetour : fullDetour;
 let phase = 0, clock = null;
+let autoplay = !reduced.matches;
+let pendingBeat = null;
+
+// The unattended tour uses the ordinary picker and replacement. Only the tour
+// advances between modes. A visitor's first interaction retires it for this page.
+function scheduleBeat(delay, next) {
+  clearTimeout(clock);
+  pendingBeat = {delay, next};
+  clock = document.hidden ? null : setTimeout(()=>{
+    clock = pendingBeat = null;
+    next();
+  },delay);
+}
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden) {
+    clearTimeout(clock);
+    clock = null;
+    if (flight) flight.pause();
+  } else if (pendingBeat) {
+    scheduleBeat(pendingBeat.delay,pendingBeat.next);
+    if (flight) flight.play();
+  }
+});
+function showShortcut() {
+  mode(true);
+  choose(0);
+  scheduleBeat(1750,()=>run('claude',true));
+}
+function takeOver(event) {
+  if (!autoplay) return;
+  autoplay = false;
+  if (!direct) {
+    // The playback button needs to see whether the walkthrough was playing.
+    if (!event?.target.closest?.('#playback')) playback(false);
+    return;
+  }
+  playback(false);
+  hero.classList.remove('tour');
+  byId('pause-tour').hidden = true;
+  byId('hint').hidden = false;
+  if (job) {
+    clearTimeout(job);
+    job = null;
+    openPicker(false);
+  }
+}
+document.addEventListener('click',takeOver,true);
+scenario.addEventListener('pointerdown',takeOver);
+scenario.addEventListener('change',takeOver);
+document.addEventListener('keydown',e=>{
+  if (['Tab','Enter',' ','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) takeOver(e);
+},true);
+
 const switcher = byId('switcher');
 for (const app of ['slack','whatsapp','notes','codex','claude']) {
   const tile = document.createElement('span');
@@ -99,7 +152,7 @@ function carrySelection(back) {
 }
 function playback(playing) {
   clearTimeout(clock);
-  clock = null;
+  clock = pendingBeat = null;
   if (!playing && flight) flight.pause();
   const done = phase === detour.length-1;
   const toggle = byId('playback');
@@ -107,7 +160,10 @@ function playback(playing) {
   toggle.querySelector('use').setAttribute('href',playing ? '#pause' : done ? '#restore' : '#play');
   byId('next').disabled = done;
   hero.classList.toggle('paused',!playing);
-  if (playing) clock = setTimeout(()=>step(phase+1),detour[phase][3]);
+  if (playing) {
+    if (done) scheduleBeat(1650,showShortcut);
+    else scheduleBeat(detour[phase][3],()=>step(phase+1));
+  }
 }
 function step(i, play = true) {
   clearFlight();
@@ -144,14 +200,16 @@ function step(i, play = true) {
   if (play && !narrow.matches && !reduced.matches && (i===2 || i===8)) carrySelection(i===8);
   if (!reduced.matches) byId('caption').animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:230});
   setText('with-label',duration ? 'With PromptCast' : 'Try PromptCast');
-  playback(play && duration>0);
+  playback(play && (duration>0 || autoplay));
 }
 byId('playback').onclick = () => clock ? playback(false) : step(phase===detour.length-1 ? 0 : phase);
 byId('next').onclick = () => step(Math.min(phase+1,detour.length-1),false);
-document.addEventListener('visibilitychange',()=>{ if (document.hidden && clock) playback(false); });
-reduced.addEventListener('change',()=>{ if (!direct) step(phase,false); });
+reduced.addEventListener('change',()=>{
+  if (reduced.matches) takeOver();
+  if (!direct) step(phase,false);
+});
 hero.addEventListener('pointermove',e=>{
-  if (!clock || reduced.matches || e.pointerType!=='mouse') return;
+  if (direct || !clock || reduced.matches || e.pointerType!=='mouse') return;
   const rect=hero.getBoundingClientRect();
   desk.style.setProperty('--dx', ((e.clientX/rect.width-.5)*22)+'px');
   desk.style.setProperty('--dy', (((e.clientY-rect.top)/rect.height-.5)*16)+'px');
@@ -160,7 +218,7 @@ hero.addEventListener('pointermove',e=>{
 narrow.addEventListener('change',()=>{
   detour = narrow.matches ? phoneDetour : fullDetour;
   phase = 0;
-  if (!direct) step(0,!reduced.matches);
+  if (!direct) step(0,!!pendingBeat && !reduced.matches);
 });
 
 const scenarios = desk.querySelector('.scenarios');
@@ -179,7 +237,10 @@ function mode(inPlace) {
   desk.classList.remove('ping');
   pointer.hidden = desk.querySelector('.interruption').hidden = true;
   byId('try').hidden = byId('transport').hidden = direct;
-  byId('replay').hidden = byId('hint').hidden = scenarios.hidden = toolbox.hidden = !direct;
+  byId('replay').hidden = scenarios.hidden = toolbox.hidden = !direct;
+  hero.classList.toggle('tour',direct && autoplay);
+  byId('pause-tour').hidden = !direct || !autoplay;
+  byId('hint').hidden = !direct || autoplay;
   setText('with-label','With PromptCast');
   byId('before').setAttribute('aria-pressed',String(!direct));
   byId('with').setAttribute('aria-pressed',String(direct));
@@ -233,10 +294,23 @@ byId('try').onclick = ()=>{
   choose(0,true);
   if (!narrow.matches && desk.getBoundingClientRect().bottom>innerHeight) desk.scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'});
 };
-byId('replay').onclick = ()=>{
+function startBefore() {
   mode(false);
   renderDraft(0);
   step(0,true);
+  // Let Slack slide home before targeting its new selection coordinates.
+  const slide = desk.querySelector('.work').getAnimations();
+  if (slide.length && !pointer.hidden) {
+    pointer.hidden = true;
+    Promise.allSettled(slide.map(animation=>animation.finished)).then(()=>{
+      if (direct || phase !== 0 || narrow.matches || reduced.matches) return;
+      pointer.hidden = false;
+      positionPointer();
+    });
+  }
+}
+byId('replay').onclick = ()=>{
+  startBefore();
   if (!narrow.matches) byId('try').focus({preventScroll:true});
 };
 byId('with').onclick = ()=>{ if (!direct) byId('try').click(); };
@@ -265,7 +339,7 @@ function cancelRun() {
   setText('hint','Your selection is unchanged. Open PromptCast to try another action.');
   byId('invoke').focus({preventScroll:true});
 }
-function run(action) {
+function run(action,automatic = false) {
   if (!direct || job) return;
   const data = examples[selected];
   const label = names[action] || action;
@@ -274,7 +348,7 @@ function run(action) {
   panel(byId('progress'));
   setText('writing',label+'…');
   setText('hint','Working on the selection…');
-  byId('stop').focus({preventScroll:true});
+  if (!automatic) byId('stop').focus({preventScroll:true});
   job = setTimeout(()=>{
     job = null;
     setText('snippet',data.skills[action] || data[action]);
@@ -282,7 +356,8 @@ function run(action) {
     panel(result);
     setText('receipt',label+' · Replaced in '+names[data.app]);
     setText('hint','Your draft is ready for review. Nothing was sent.');
-    byId('undo').focus({preventScroll:true});
+    if (automatic) scheduleBeat(3400,startBefore);
+    else byId('undo').focus({preventScroll:true});
   },reduced.matches ? 125 : 1550);
 }
 picker.addEventListener('click',e=>{

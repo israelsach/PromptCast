@@ -8,12 +8,12 @@
   <title>PromptCast — Stop switching apps to ask AI</title>
   <meta name="description" content="Try PromptCast in a guided Slack, WhatsApp or Notes demo. Ask Codex or Claude on your Mac and get answers back in your draft.">
   <link rel="icon" href="assets/icon.png">
-  <link rel="stylesheet" href="site.css?v=b51eb40a13">
+  <link rel="stylesheet" href="site.css?v=8ceb0fa366">
   <script defer src="release.js"></script>
   <script defer src="site.js?v=fbd5ae3f1f"></script>
   <script defer src="examples.js?v=cb451fb916"></script>
-  <script defer src="desktop.js?v=0dcee10b45"></script>
-  <script defer src="journey.js?v=53b32de0ff"></script>
+  <script defer src="desktop.js?v=e962125c8d"></script>
+  <script defer src="journey.js?v=278cf024d3"></script>
 </head>
 <body>
 <svg class="icons" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -38,7 +38,6 @@
   <symbol id="restore" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
   <symbol id="pen" viewBox="0 0 24 24"><path d="m3 21 1-5L17 3q1-1 2 0l2 2q1 1 0 2L8 20Zm11-15 4 4"/></symbol>
   <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z" fill="currentColor"/></symbol>
-  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v1"/></symbol>
   <symbol id="avatar" viewBox="0 0 40 40" stroke="none">
     <rect width="40" height="40" rx="8" fill="#f8cb97"/>
     <path d="M5 34Q-2 6 16 4 34 0 33 20L37 35Z" fill="#3d2832"/>
@@ -146,12 +145,6 @@
   </div>
   <div class="desktop" data-app="slack">
     <div class="stage">
-      <div class="work-stack" aria-hidden="true">
-        <div class="back-tab files"><i></i></div>
-        <div class="back-tab sheet"><i></i></div>
-        <div class="back-tab dinner"><svg><use href="#whatsapp"/></svg>WhatsApp</div>
-        <div class="back-tab memo"><svg><use href="#notes"/></svg>Notes</div>
-      </div>
       <div class="scenarios" role="group" aria-label="Choose a prepared example" hidden>
         <div id="cases"></div>
         <div class="mobile-cases">
@@ -161,6 +154,14 @@
         </div>
       </div>
       <div class="work">
+        <div class="work-stack" aria-hidden="true">
+          <div class="back-tab discord"><svg><use href="#discord"/></svg>Discord</div>
+          <div class="back-tab safari"><svg><use href="#safari"/></svg>Safari</div>
+          <div class="back-tab teams"><svg><use href="#teams"/></svg>Teams</div>
+          <div class="back-tab messages"><svg><use href="#messages"/></svg>Messages</div>
+          <div class="back-tab dinner"><svg><use href="#whatsapp"/></svg>WhatsApp</div>
+          <div class="back-tab memo"><svg><use href="#notes"/></svg>Notes</div>
+        </div>
         <div class="window draft-window">
           <div class="titlebar"><i></i><svg aria-hidden="true"><use id="app-icon" href="#slack"/></svg><span id="app-name">Slack</span></div>
           <div class="thread">
@@ -248,9 +249,9 @@
       <button id="next" aria-label="Next step"><svg><use href="#arrow"/></svg></button>
       <span id="counter"></span>
     </div>
+    <button id="pause-tour" hidden><svg aria-hidden="true"><use href="#pause"/></svg>Pause demo</button>
     <p id="hint" role="status" hidden></p>
     <p class="swipe-tip">Swipe to compare</p>
-    <p class="disclosure"><svg aria-hidden="true"><use href="#lock"/></svg>Interactive demo · Sample responses</p>
   </div>
 </section>
 <section id="how" class="band">
@@ -259,7 +260,6 @@
       <div>
         <h2>See it on a Mac.</h2>
         <p>See a question turn into a reply inside the original text field. You decide when to send it.</p>
-        <p class="fine">48 seconds · Includes illustrations and shortened waits</p>
       </div>
       <div class="screen">
         <video controls playsinline preload="metadata" src="Demo/PromptCast-GitHub.mp4#t=0.5" aria-label="PromptCast on macOS, with music"></video>
@@ -291,14 +291,11 @@
           <span class="map-title">Optional context</span>
         </div>
       </div>
-      <p id="context-note" role="status"></p>
       <div class="trace">
         <div><span id="trace-from"></span><p id="outbound"></p></div>
         <button id="trace-replay" aria-label="Replay request path" title="Replay request path"><svg><use href="#restore"/></svg></button>
-        <div><span id="trace-to"></span><p id="inbound"></p></div>
+        <div><span id="trace-to"></span><p id="inbound" aria-live="polite"></p></div>
       </div>
-      <p id="trace-label" role="status"></p>
-      <p class="fine">Text selection support varies by app. Connected sources depend on your provider, setup and approvals.</p>
     </figure>
   </div>
 </section>
