@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101534">
+  <title>PromptCast — One reply. Five windows.</title>
+  <meta name="description" content="Try PromptCast in an editable Slack, WhatsApp or Notes demo. Ask Codex or Claude on your Mac and get answers back in your draft.">
+  <link rel="icon" href="assets/icon.png">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="release.js"></script>
+  <script defer src="site.js"></script>
+  <script defer src="desktop.js"></script>
+</head>
+<body>
+<svg class="icons" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H6a3 3 0 0 0-3 3v8a1 1 0 0 0 1 1h1"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 1a11.2 11.2 0 0 0-3.54 21.83c.56.11.77-.24.77-.54v-2.14c-3.13.67-3.78-1.32-3.78-1.32-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16.99 1.72 2.62 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.12-1.24-5.12-5.53 0-1.22.44-2.22 1.16-3-.12-.28-.5-1.43.11-2.97 0 0 .95-.3 3.09 1.14a10.7 10.7 0 0 1 5.62 0c2.14-1.44 3.08-1.14 3.08-1.14.62 1.54.23 2.69.12 2.97.72.78 1.15 1.78 1.15 3 0 4.3-2.62 5.25-5.13 5.53.41.35.77 1.02.77 2.07v3.13c0 .3.21.65.78.54A11.2 11.2 0 0 0 12 1Z"/></symbol>
+  <symbol id="apple" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M17.33 12.78c.03 3.45 3.03 4.6 3.06 4.61-.02.08-.48 1.64-1.59 3.24-.96 1.38-1.95 2.76-3.51 2.79-1.53.03-2.02-.91-3.77-.91-1.74 0-2.29.88-3.73.94-1.51.05-2.66-1.5-3.63-2.88-1.96-2.85-3.45-8.04-1.43-11.55 1-1.74 2.78-2.84 4.73-2.88 1.48-.03 2.88 1 3.77 1 .9 0 2.58-1.23 4.35-1.05.74.03 2.82.29 4.16 2.25-.1.07-2.5 1.46-2.41 4.44ZM14.57 4.21c.8-.97 1.34-2.31 1.19-3.65-1.15.04-2.54.77-3.36 1.73-.74.85-1.39 2.21-1.21 3.52 1.27.1 2.56-.65 3.38-1.6Z"/></symbol>
+  <symbol id="cat" viewBox="0 0 40 36">
+    <path fill="currentColor" stroke="none" d="M2 14 4 1q.5-2 3 0l8 5q5-1 10 0l8-5q2.5-2 3 0l2 13q4 20-18 20T2 14Z"/>
+    <rect x="5" y="11" width="30" height="19" rx="9" fill="var(--bg)" stroke="none"/>
+    <path d="M14 18v5m12-5v5" stroke="currentColor" stroke-width="3"/>
+  </symbol>
+  <symbol id="slack" viewBox="0 0 32 32" stroke="none">
+    <path id="part" d="M13 2a3 3 0 0 0 0 6h3V5a3 3 0 0 0-3-3ZM5 10a3 3 0 0 0 0 6h8a3 3 0 0 0 0-6Z" fill="#36c5f0" transform="translate(-1 -1)"/>
+    <path d="M19 1a3 3 0 0 0-2 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-4-3Zm9 8a3 3 0 0 0-3 3v3h3a3 3 0 0 0 0-6Z" fill="#2eb67d"/>
+    <path d="M20 31a3 3 0 0 0 0-6h-3v3a3 3 0 0 0 3 3Zm8-8a3 3 0 0 0 0-6h-8a3 3 0 0 0 0 6Z" fill="#ecb22e"/>
+    <path d="M12 31a3 3 0 0 0 3-3v-8a3 3 0 0 0-6 0v8a3 3 0 0 0 3 3Zm-8-8a3 3 0 0 0 3-3v-3H4a3 3 0 0 0 0 6Z" fill="#e01e5a"/>
+  </symbol>
+  <symbol id="whatsapp" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#21c969" stroke="none"/><path d="M7 26l1-5a10 10 0 1 1 4 4Z" stroke="white" stroke-width="1.75" fill="none"/><path fill="white" stroke="none" d="M11 11q1-1 2-.8l2 4-1.4 1.5q1.3 3 4.2 3.6l1.5-1.8 3.5 1.7q0 3.8-4.4 3-5-1.1-7.6-6.6Q9.5 13 11 11Z"/></symbol>
+  <symbol id="notes" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="white" stroke="none"/><path fill="#ffcc4d" stroke="none" d="M0 9V7Q0 0 7 0h18q7 0 7 7v2Z"/><path d="M5 15h22M5 20h22M5 25h22" stroke="#afaeb6" stroke-width="1.4"/></symbol>
+  <symbol id="restore" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="m3 21 1-5L17 3q1-1 2 0l2 2q1 1 0 2L8 20Zm11-15 4 4"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z" fill="currentColor"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v1"/></symbol>
+  <symbol id="avatar" viewBox="0 0 40 40" stroke="none">
+    <rect width="40" height="40" rx="8" fill="#f8cb97"/>
+    <path d="M5 34Q-2 6 16 4 34 0 33 20L37 35Z" fill="#3d2832"/>
+    <path d="M4 40q4-13 16-12t16 12" fill="#53359e"/>
+    <path d="M15 22v9q6 6 10 0v-8" fill="#c9754a"/>
+    <path d="M13 15Q14 4 25 12l5 3q2 16-9 13-6-1-7-6-5 0-4-5z" fill="#f8a671"/>
+    <path d="M8 16Q10 3 22 6t10 11l-7-5q-2-2-2-4-2 7-15 8" fill="#3d2832"/>
+    <path d="M19 17v2m8-2v2m-6 4q1.5 2 4 0" fill="none" stroke="#472632" stroke-width="1.5"/>
+  </symbol>
+  <symbol id="avatar2" viewBox="0 0 40 40" stroke="none">
+    <rect width="40" height="40" rx="8" fill="#b8ddef"/>
+    <path d="M0 40q8-15 19-13t20 13" fill="#29766a"/>
+    <path d="M15 23v8q4 6 10 0V19" fill="#995332"/>
+    <path d="M12 15q1-12 18-3 2 17-7 17-7 0-9-7-6 1-4-5z" fill="#bc7448"/>
+    <path d="M8 19Q1 10 10 8q1-7 7-4 7-6 11 0 9 2 2 10l-3-3-12 2-2 5-2-2z" fill="#291e26"/>
+    <path d="M19 17v2m8-2v2m-6 4q1.5 2 4 0" stroke="#2a1b21" stroke-width="1.5" fill="none"/>
+  </symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="m2 6 2 2 4-5M11 6h11M2 13l2 2 4-5m3 3h11M2 20h5m4 0h11"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="claude" viewBox="0 0 40 40" stroke="#da7048" stroke-width="4">
+    <path d="M2 19l35 3M4 28 36 13M9 34 31 6M18 38 22 2M28 36 12 4M35 31 5 9"/>
+  </symbol>
+  <symbol id="codex" viewBox="0 0 40 40" stroke="none"><path fill="#2666e3" d="M10 35C-1 33 0 16 6 13 7 4 17 0 24 5 34 3 41 15 37 23 40 32 29 39 22 35Z"/><path fill="none" stroke="white" stroke-width="3" d="m12 14 6 6-6 6m9 0h7"/></symbol>
+</svg>
+<header id="top" class="wrap">
+  <a class="brand" href="#top"><svg aria-hidden="true"><use href="#cat"/></svg>PromptCast</a>
+  <nav id="links" aria-label="Main">
+    <a href="#how">How it works</a>
+    <a href="#install">Install with AI</a>
+    <a href="#work" class="corporate">Work Mac?</a>
+    <a class="repo" href="https://github.com/israelsach/PromptCast" aria-label="GitHub repository"><svg aria-hidden="true"><use href="#github"/></svg>GitHub</a>
+  </nav>
+  <button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg></button>
+  <a id="download" class="btn" href="https://github.com/israelsach/PromptCast/releases/latest"><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac</a>
+</header>
+<main>
+<section id="playground" class="hero" aria-labelledby="headline">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="intro">
+    <h1 id="headline">One reply. <em id="ending">Five windows.</em></h1>
+    <p id="problem">Copy your draft. Switch to Claude. Copy the answer. Wait, which thread was it?</p>
+    <div class="actions">
+      <button id="try"><svg aria-hidden="true"><use href="#cat"/></svg>Try PromptCast<svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <button id="replay" hidden><svg aria-hidden="true"><use href="#restore"/></svg>Replay the shuffle</button>
+      <a id="watch" href="#how"><svg aria-hidden="true"><use href="#play"/></svg>Watch the demo <small>0:48</small></a>
+    </div>
+  </div>
+  <div class="desktop" data-app="slack">
+    <div class="stage">
+      <div class="window slack" data-id="slack" data-slot="center">
+        <div class="pane">
+          <div class="titlebar"><i></i><svg><use href="#slack"/></svg>Slack</div>
+          <div class="thread">
+            <h3><span>#</span> launch-week</h3>
+            <div class="chat"><svg><use href="#avatar"/></svg><div><b>Maya Chen</b> <time>10:41 AM</time>
+              <p>Can we add a line about signups to Friday’s recap? I want the team to see how much we grew this week.</p></div></div>
+            <div class="chat"><svg><use href="#avatar2"/></svg><div><b>Sam Park</b> <time>10:42 AM</time>
+              <p>We went from 240 to 312. Just checked the dashboard.</p></div></div>
+          </div>
+          <div class="snapshot"><div class="tools">B　<i>I</i>　<u>U</u>　<s>S</s>　 │　 ☷　 ☰　 │　 &lt;/&gt;</div>
+            <p>Hey Maya, here’s the line for Friday. <mark id="snippet">Signups went from 240 to 312 this week. What’s the percentage increase? Write one sentence for the team.</mark> I’ll add the chart after lunch.</p>
+            <div class="compose">⊕　Aa　☺　@ <span>➤</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="window claude" data-id="claude" data-slot="nw">
+        <div class="pane">
+          <div class="titlebar"><i></i><svg><use href="#claude"/></svg>Claude</div>
+          <div class="assistant">
+            <div id="blank"><h3><svg><use href="#claude"/></svg> Good morning</h3>
+              <div class="fake-input">How can I help you today?<div>＋ <b>↑</b></div></div>
+            </div>
+            <div id="reply" hidden>
+              <p id="pasted"></p>
+              <p><svg><use href="#claude"/></svg><mark id="answer-line"></mark></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="window codex" data-id="codex" data-slot="ne">
+        <div class="pane">
+          <div class="titlebar"><i></i><svg><use href="#codex"/></svg>Codex</div>
+          <div class="assistant">
+            <p class="task">Fix the signup chart on mobile.</p>
+            <p>The chart now fits on small screens. I checked the layout at three widths.</p>
+            <div class="diff">SignupChart.tsx <b>+12</b> <span>−4</span><br><code>+ maxWidth: '100%'</code></div>
+            <div class="fake-input">Ask a follow-up <b>↑</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="window whatsapp" data-id="whatsapp" data-slot="sw">
+        <div class="pane">
+          <div class="titlebar"><i></i><svg><use href="#whatsapp"/></svg>WhatsApp</div>
+          <div class="thread">
+            <h3>Dinner crew</h3>
+            <div class="bubble"><b>Noa</b><p>Thanks for sorting the bill last night! How much do we owe you with tip?</p><time>10:43</time></div>
+            <div class="bubble"><p>Let me work that out now.</p><time>10:44 ✓✓</time></div>
+          </div>
+          <div class="snapshot">＋　<span>Type a message</span>　☺</div>
+        </div>
+      </div>
+      <div class="window notes" data-id="notes" data-slot="se">
+        <div class="pane">
+          <div class="titlebar"><i></i><svg><use href="#notes"/></svg>Notes</div>
+          <div class="thread">
+            <h3>Thursday’s shoot</h3>
+            <p>The studio opens at nine. Get there early so we can set up before Maya arrives.</p>
+            <div class="todo">Confirm the address with Leo</div>
+            <div class="todo">Pack the tripod and spare lenses</div>
+            <div class="todo">Charge the camera batteries</div>
+          </div>
+        </div>
+      </div>
+      <div id="editor" hidden>
+        <div class="field">
+          <div id="mirror" aria-hidden="true"></div>
+          <textarea id="draft" spellcheck="false" aria-label="Editable example draft" aria-describedby="hint" maxlength="2400"></textarea>
+        </div>
+        <div class="controls">
+          <button id="reset" aria-label="Reset this example" title="Reset this example"><svg><use href="#restore"/></svg></button>
+          <button id="edit">Edit</button><button id="undo" hidden>Undo</button>
+          <button id="alternate">Rough draft</button>
+          <button id="invoke" aria-expanded="false" aria-controls="picker"><svg><use href="#cat"/></svg>PromptCast <kbd>⌃⌥ Space</kbd></button>
+        </div>
+        <div id="picker" class="picker" role="group" aria-label="Example actions" hidden>
+          <div class="pick-title"><svg><use href="#cat"/></svg>PromptCast · Demo <button id="cancel" aria-label="Close picker">Esc</button></div>
+          <button id="ask" data-run="ask"><svg><use href="#codex"/></svg>Ask Codex <kbd>↵</kbd></button>
+          <button data-run="claude"><svg><use href="#claude"/></svg>Ask Claude <kbd>↵</kbd></button>
+          <button data-run="refine"><svg><use href="#pen"/></svg>Refine Text <small>Skill</small></button>
+          <button data-run="list"><svg><use href="#list"/></svg>Make a checklist <small>Skill</small></button>
+        </div>
+        <div id="progress" hidden>
+          <div class="pet"><img src="assets/pet-0.png" alt=""><img src="assets/pet-1.png" alt=""></div>
+          <span id="writing">Writing…</span><button id="stop">Stop</button>
+        </div>
+      </div>
+      <div class="pointer" aria-hidden="true" hidden>
+        <svg viewBox="0 0 32 36"><path d="M3 2 27 19 16 20 11 31Z" fill="#11142C" stroke="white" stroke-width="2.5"/></svg>
+        <span></span>
+      </div>
+    </div>
+    <div class="shelf">
+      <div id="transport" role="group" aria-label="Window switching demo">
+        <button id="playback" aria-label="Pause shuffle"><svg><use href="#pause"/></svg></button>
+        <div id="caption"><kbd id="key">⌘ C</kbd><span id="beat">Copy the question from Slack</span></div>
+        <button id="next" aria-label="Next step"><svg><use href="#arrow"/></svg></button>
+      </div>
+      <p id="hint" role="status" aria-live="polite" hidden></p>
+      <div class="dock" role="group" aria-label="Choose a demo app">
+        <button data-demo="slack" aria-label="Slack" aria-pressed="true"><svg><use href="#slack"/></svg></button>
+        <button data-demo="codex" aria-label="Codex" aria-pressed="false"><svg><use href="#codex"/></svg></button>
+        <button data-demo="claude" aria-label="Claude" aria-pressed="false"><svg><use href="#claude"/></svg></button>
+        <button data-demo="whatsapp" aria-label="WhatsApp" aria-pressed="false"><svg><use href="#whatsapp"/></svg></button>
+        <button data-demo="notes" aria-label="Notes" aria-pressed="false"><svg><use href="#notes"/></svg></button>
+      </div>
+    </div>
+    <p class="disclosure"><svg><use href="#lock"/></svg>Local demo · No AI calls or messages sent <a href="#demo-info">What can I try?</a></p>
+  </div>
+</section>
+<section id="how" class="band">
+  <div class="wrap">
+    <div class="film">
+      <div>
+        <h2>One shortcut. <br>Same draft.</h2>
+        <p>Watch the typing cat work through a real request on a Mac. The result lands in the original field. You decide when to send it.</p>
+        <p class="fine">48 seconds · Includes illustrations and shortened waits</p>
+      </div>
+      <div class="screen">
+        <video controls playsinline preload="metadata" src="Demo/PromptCast-GitHub.mp4#t=0.5" aria-label="PromptCast on macOS, with music"></video>
+      </div>
+    </div>
+    <figure class="route" aria-label="How a question becomes a reply">
+      <figcaption>
+        <span>From question to reply</span>
+        <span class="compare" role="group" aria-label="Compare workflows">
+          <button aria-pressed="false" aria-controls="detour">Copy &amp; paste</button>
+          <button aria-pressed="true" aria-controls="direct">PromptCast</button>
+        </span>
+      </figcaption>
+      <ol id="detour" hidden>
+        <li><div class="example keys"><kbd>⌘</kbd><kbd>C</kbd><kbd>⇥</kbd></div><h3>Leave the conversation</h3><p>Copy your question and find the AI window.</p></li>
+        <li><div class="example keys"><kbd>⌘</kbd><kbd>V</kbd><kbd>↵</kbd></div><h3>Ask in another app</h3><p>Paste the question, get the answer and copy the part you need.</p></li>
+        <li><div class="example keys"><kbd>⌘</kbd><kbd>⇥</kbd><kbd>⌘</kbd><kbd>V</kbd></div><h3>Find the right thread</h3><p>Check the channel, select your original text again and paste the answer.</p></li>
+      </ol>
+      <ol id="direct">
+        <li><div class="example"><mark>Growth from 240 to 312?</mark></div><h3>Select your question</h3><p>Highlight just the words you want to replace.</p></li>
+        <li><div class="example keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>Space</kbd></div><h3>Open PromptCast</h3><p>Choose Ask Codex, Ask Claude or a skill.</p></li>
+        <li><div class="example"><span>Signups are up 30%</span><b></b></div><h3>Review it in place</h3><p>Check the answer before sending. If PromptCast can’t replace the selection safely, paste the answer yourself.</p></li>
+      </ol>
+    </figure>
+  </div>
+</section>
+<div class="wrap">
+  <section id="install" aria-labelledby="assistant-title">
+    <div class="ai-top">
+      <div class="instructions">
+        <h2 id="assistant-title">Install with Codex or Claude Code</h2>
+        <p>Paste the install prompt into a new session on your Mac. Your assistant will check your setup and build PromptCast from source.</p>
+      </div>
+      <div class="choices">
+        <button class="choice" data-agent="Codex">
+          <svg class="provider" viewBox="0 0 40 40" aria-hidden="true">
+            <path fill="#2666e3" d="M10 35C-1 33 0 16 6 13 7 4 17 0 24 5 34 3 41 15 37 23 40 32 29 39 22 35Z"/><path fill="none" stroke="white" stroke-width="3" d="m12 14 6 6-6 6m9 0h7"/>
+          </svg>
+          <span>Codex<small>Copy prompt</small></span>
+          <svg class="copy" aria-hidden="true"><use href="#copy"/></svg>
+        </button>
+        <button class="choice" data-agent="Claude Code">
+          <svg class="provider" viewBox="0 0 40 40" aria-hidden="true"><path fill="#da7755" d="M5 8h30v9h4v7h-4v3h-3v6h-4v-6h-3v6h-3v-6h-5v6h-3v-6h-3v6H7v-6H5v-3H1v-7h4Z"/><path fill="#2a1d25" d="M11 15h3v6h-3zm15 0h3v6h-3z"/></svg>
+          <span>Claude Code<small>Copy prompt</small></span>
+          <svg class="copy" aria-hidden="true"><use href="#copy"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="ai-bottom">
+      <details id="review"><summary>Review the install prompt</summary>
+        <label for="agent">Assistant</label> <select id="agent"><option>Codex</option><option>Claude Code</option></select>
+        <textarea id="prompt" readonly aria-label="Install prompt" rows="10"></textarea>
+      </details>
+      <span id="feedback" role="status" aria-live="polite"></span>
+    </div>
+    <noscript>Enable JavaScript for the copy buttons or use the <a href="https://github.com/israelsach/PromptCast#quick-start">manual installation instructions</a>.</noscript>
+  </section>
+  <section class="guide" aria-labelledby="start">
+    <div><h2 id="start">Getting started</h2><p>Free and open source for macOS 14 or later. Try the offline walkthrough without signing in or granting permissions.</p></div>
+    <div class="faqs">
+      <details id="demo-info">
+        <summary>What can I type in the web demo?</summary>
+        <p>Choose Try PromptCast. Change the signup numbers in Slack or the tip in WhatsApp. Choose Rough draft and run the Refine Text skill, or in Notes turn your own comma-separated list into a checklist. Highlight any part of a draft to work on just those words.</p>
+        <p>These are sample windows. The page uses local calculations and text rules. It can’t answer open-ended questions or see your real chats. The Mac app uses your signed-in Codex CLI or Claude Code.</p>
+      </details>
+      <details id="work">
+        <summary>Can I install this on a work Mac?</summary>
+        <p>Check with IT before downloading or building software. This beta is ad hoc signed and hasn’t been notarized by Apple. A managed Mac may block it. If blocked, stop and share the <a href="https://github.com/israelsach/PromptCast">source</a> and <a id="checksums" href="https://github.com/israelsach/PromptCast/releases">release checksums</a> with IT. Keep your Mac’s protections enabled.</p>
+        <p>Use the AI installer only if local builds and your assistant are approved. The installer needs Apple Command Line Tools. Use only approved AI accounts and data for live requests.</p>
+      </details>
+      <details id="mac">
+        <summary>How do I install the download?</summary>
+        <p>Open the DMG, drag PromptCast to Applications, then eject the disk image. Open the installed copy and choose <b>Run demo</b>. If you already have a copy, save your drafts and quit before updating through the same install method.</p>
+        <p>With a managed Mac or a security warning, <a href="#work">review the work Mac guidance</a> before continuing. <a href="https://support.apple.com/en-us/102445">Apple’s download guidance ↗</a></p>
+      </details>
+      <details id="local">
+        <summary>What will my AI assistant do?</summary>
+        <p>With your permission to run local commands, it verifies a specific <a id="source" href="https://github.com/israelsach/PromptCast/releases">source ZIP</a>, checks your tools, and builds the app in your user Applications folder. The installer stops if PromptCast is running or already installed in a standard location. It won’t install developer tools or change security settings.</p>
+        <p>Already using Homebrew? See the <a href="https://github.com/israelsach/PromptCast#quick-start">Homebrew instructions</a>.</p>
+      </details>
+      <details id="first">
+        <summary>How do I try it without granting access?</summary>
+        <p>Open <b>Getting Started…</b> from the cat menu. Run an offline example, then choose <b>Use my AI…</b> when you’re ready to check local sign-in. Live answers require a signed-in Codex CLI or Claude Code. Your provider’s usage charges and policies apply.</p>
+        <p>In TextEdit, select a sample question, right-click and choose <b>Services → Rewrite with PromptCast</b>. Review what you’re sharing before submitting. This works in supported apps without Accessibility access. The global shortcut and screen capture are optional.</p>
+      </details>
+    </div>
+  </section>
+</div>
+</main>
+<footer class="wrap"><span>PromptCast <span id="version"></span></span><a href="https://github.com/israelsach/PromptCast/blob/main/LICENSE">MIT License</a><a href="https://github.com/israelsach/PromptCast/issues">Report an issue ↗</a></footer>
+<dialog id="steps" aria-labelledby="steps-title">
+  <form method="dialog"><button aria-label="Close installation guide">×</button></form>
+  <h2 id="steps-title">Install PromptCast</h2>
+  <ol>
+    <li>Open <b id="filename">the DMG</b> in Downloads.</li>
+    <li>Drag <b>PromptCast</b> to <b>Applications</b>, then eject the disk image.</li>
+    <li>Open the installed app and choose <b>Run demo</b>. No sign-in or selection access needed.</li>
+  </ol>
+  <p>This beta hasn’t been notarized by Apple. If your Mac blocks it, stop and check with IT. <a href="#work">Work Mac guidance →</a></p>
+</dialog>
+</body>
+</html>
