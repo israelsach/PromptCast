@@ -124,9 +124,9 @@ dialog a {display:block;color:var(--accent);margin-top:8px}
 .hero {position:relative;isolation:isolate;overflow:hidden;margin-top:calc(-1 * var(--nav));padding:var(--nav) 0 32px;background:#171d43}
 #sky {position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 .intro {margin:clamp(14px,2.8vh,48px) auto 0;text-align:center;width:94%;position:relative;z-index:2}
-h1 {text-wrap:balance;font:500 clamp(36px,4.44vw,80px)/1.05 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.056em}
+h1 {text-wrap:balance;font:500 clamp(40px,5.65vw,90px)/1.05 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.056em}
 h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roman",serif;color:#ffceaf;letter-spacing:-.047em;white-space:nowrap}
-#problem {font-size:clamp(17px,1.38vw,22px);color:#f2f3ff;letter-spacing:-.015em;line-height:1.42;margin:14px auto 0;text-wrap:balance}
+#problem {max-width:760px;font-size:clamp(17px,1.38vw,21px);color:#f2f3ff;letter-spacing:-.015em;line-height:1.42;margin:14px auto 0;text-wrap:balance}
 .actions {justify-content:center;margin-top:20px;gap:26px}
 .actions button,#watch {display:inline-flex;align-items:center;justify-content:center;min-height:48px;gap:10px;font-size:16px;font-weight:550}
 .actions button {padding:0 20px;border-radius:13px;background:#ffcaad;color:#1b1630;--bg:#ffcaad;box-shadow:inset 0 1px #ffffff9c,0 6px 20px #10133a33;transition:transform .25s,background-color .2s}
@@ -243,7 +243,7 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
 #counter {font:14px var(--mono);color:#ffcfb8;padding:5px 0 5px 20px;margin-left:20px;border-left:1px solid #ffffff45;min-width:223px}
 .disclosure {justify-content:center;margin-top:12px;color:#bec4d8;font-size:13px;gap:6px}
 .disclosure svg {width:13px;height:13px}
-.disclosure a {color:white;text-decoration:underline;text-underline-offset:3px;margin-left:4px}
+.compare-mode,.swipe-tip,#mobile-watch {display:none}
 
 /* The same draft glides to the centre, the switcher folds into the picker. */
 .direct .work {left:50%;transform:translate(-50%,-50%)}
@@ -252,7 +252,7 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
 .scenarios,.toolbox {z-index:5}
 .scenarios {left:15%;width:24%;max-width:254px}
 .toolbox {left:81%;width:23%;max-width:295px}
-.direct .scenarios,.direct .toolbox {animation:arrive .62s .22s backwards}
+.direct .scenarios,.direct .toolbox {animation:arrive .55s ease-out}
 @keyframes arrive {from{opacity:0;transform:translate(-50%,-45%) scale(.87)}}
 #cases,.toolbox>div,#invoke {box-shadow:0 18px 42px #100a3442,inset 0 0 0 1px #ffffff42;border-radius:19px;background:#171933eb;backdrop-filter:blur(22px);padding:9px}
 #cases {background:#141834de}
@@ -260,8 +260,8 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
 #cases button:hover,.picker [data-run]:hover,#invoke:hover {background-color:#383f68}
 #cases [aria-pressed=true],.picker [data-run]:focus {background:#4c517c}
 #cases svg {width:24px;height:24px}
-#cases [data-case="0"] svg,#cases [data-case="3"] svg {padding:2px}
-#cases [data-case="1"] svg {background:#21c969}
+#cases [data-brand=slack] svg {padding:2px}
+#cases [data-brand=whatsapp] svg {background:#21c969}
 #cases button:focus-visible,.picker [data-run]:focus-visible {outline-offset:-2px}
 #prev-case svg {transform:rotate(180deg)}
 .mobile-cases {display:none}
@@ -272,7 +272,20 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
 .picker [data-run] svg {width:23px;height:23px}
 .picker small,.picker kbd,#invoke kbd {margin-left:auto;color:#e2e4ff;font-family:inherit}
 .picker button:not(:focus) kbd {visibility:hidden}
-.picker [data-run=skill] {border-top:1px solid #ffffff24}
+.skill-head {padding:10px 10px 4px 10px;margin-top:3px;border-top:1px solid #ffffff24;color:#c4c8e3;font-size:13px}
+#skills {max-height:184px;overflow-y:auto;scrollbar-color:#989fc5 transparent;scrollbar-width:thin}
+#skills button {min-height:44px}
+#skills svg {width:19px;height:19px;color:#ddcdff}
+#message {white-space:pre-line}
+#report {width:92%;border-collapse:collapse;font-size:13px;text-align:right;margin:0 auto 12px}
+#report caption {text-align:left;color:#5a536c;font-weight:600;margin-bottom:6px}
+#report :is(th,td) {border-bottom:1px solid #e1deec;padding:2px 5px;font-weight:500;font-variant-numeric:tabular-nums}
+#report th:first-child {text-align:left}
+#report thead {background:#f0eef6}
+.draft-window:has(#report:not([hidden])) :is(.tools,.compose) {display:none}
+.draft-window:has(#report:not([hidden])) #draft {min-height:0;margin:0}
+.draft-window:has(#report:not([hidden])) .thread {padding-block:10px}
+
 .pet {position:relative;width:64px;height:56px;flex:none}
 .pet img {position:absolute;width:100%;inset:0}
 .pet img+img {visibility:hidden;animation:tap .28s steps(1) infinite}
@@ -284,36 +297,51 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
 #undo {background:var(--accent);color:var(--bg)}
 #undo:hover {background:#ffe2d2}
 
-/* The diagram routes one selection through a single assistant and back. */
-.route {margin-top:96px;padding:80px 0 0;border-top:1px solid #ffffff26;text-align:center}
+/* The three groups distinguish the writing app, the model and authorized reads. */
+.route {margin-top:88px;padding:72px 0 0;border-top:1px solid #ffffff26;text-align:center}
 .route h2 {font-size:clamp(38px,4.2vw,68px)}
 .route h2+p {margin:16px auto 0;text-wrap:balance}
-.map {width:min(100%,1080px);margin:40px auto 10px;height:370px;position:relative;isolation:isolate}
-.map:before {content:"";position:absolute;inset:-14% -4%;background:radial-gradient(ellipse at 50% 50%,#5639b333,transparent 64%),radial-gradient(#a7a6ee45 .9px,transparent 1px) center/18px 18px;mask-image:radial-gradient(ellipse,black 15%,transparent 73%);z-index:-2}
-.nodes {position:absolute;top:0;height:100%;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center}
-.sources {left:3%}
-.models {right:3%}
-.nodes button,.orbit {display:flex;align-items:center;gap:15px;position:relative}
-.nodes button {width:176px;min-height:66px;border-radius:20px;font-size:17px;letter-spacing:-.01em;font-weight:500;padding:12px 18px;background:#1c203a;color:#d2d8f0;border:1px solid #ffffff2e;box-shadow:0 10px 26px #06062060}
-.nodes svg {width:36px;height:36px;animation:float 4s ease-in-out infinite alternate;animation-play-state:paused}
-.nodes button:nth-child(2) svg {animation-delay:-3s}
-.nodes button:nth-child(3) svg {animation-delay:-5s}
-.playing .nodes svg {animation-play-state:running}
-.nodes button.lit {box-shadow:0 0 32px #7f62e148,inset 0 0 18px #8c75ff27;border-color:#b8b0ff;color:white;background:#292957}
-.sources button.lit {border-color:#92e7ff;box-shadow:0 0 32px #80ecff21,inset 0 0 18px #64e4ff14;background:#1e3552}
-.hub {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:12px;pointer-events:none}
-.orbit {width:118px;height:118px;border-radius:50%;justify-content:center;background:#1d1e46;box-shadow:0 0 44px #a288ff91,0 0 110px #814cff5e,inset 0 0 16px #c9c0ff36;border:1px solid #c7adff9c}
+.map {width:100%;margin:44px auto 20px;height:526px;position:relative;isolation:isolate}
+.map:before {content:"";position:absolute;inset:-10% -3%;background:radial-gradient(ellipse at 43% 50%,#4e43b538,transparent 56%),radial-gradient(#a7a6ee46 1px,transparent 1px) center/18px 18px;mask-image:radial-gradient(ellipse,black 18%,transparent 76%);z-index:-2}
+.nodes {position:absolute;top:0;height:100%;display:grid;gap:8px 12px;align-items:center;justify-items:center}
+.sources,.contexts {grid-template-columns:1fr 1fr;width:20%;max-width:236px;grid-template-rows:28px repeat(5,1fr)}
+.sources {left:0}
+.contexts {right:0}
+.models {left:64%;transform:translateX(-50%);grid-template-rows:28px 1fr 1fr;width:16%}
+.map-title {grid-column:1/-1;color:#cfdbff;font-size:16px;letter-spacing:-.02em;font-weight:550;white-space:nowrap}
+.nodes button {position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;min-height:62px;color:#d7defa;font-weight:500;line-height:1.15}
+.nodes .tile {width:100%;font-size:13px}
+.nodes .tile span {padding:2px 4px;background:#101429;border-radius:6px}
+.nodes .tile svg {height:46px;width:46px;padding:5px;animation:float 5s ease-in-out infinite alternate;animation-delay:calc(-.73s * var(--n));animation-play-state:paused;transition:box-shadow .28s,scale .3s;box-shadow:0 5px 20px #05041959,0 0 0 4px #151937}
+.playing .nodes .tile svg {animation-play-state:running}
+.nodes .tile:is([data-source=whatsapp],[data-source=notes],[data-source=messages],[data-source=discord],[data-context=style],[data-context=icloud]) svg {padding:0}
+.nodes [data-context=github] svg {color:#111528}
+.nodes .tile.lit {color:#acefff}
+.nodes .tile.lit svg {animation-play-state:paused;scale:1.09;box-shadow:0 0 0 3px #122136,0 0 0 5px #78eaff,0 0 28px #41ceffb0}
+.contexts .tile.lit {color:#ffcfb2}
+.contexts .tile.lit svg {box-shadow:0 0 0 3px #281720,0 0 0 5px #ffbb95,0 0 28px #ff886ca1}
+.models button {width:100%;max-width:145px;min-height:78px;border-radius:19px;font-size:16px;padding:12px;background:#1c203a;border:1px solid #ffffff2e;box-shadow:0 10px 26px #06062060}
+.models svg {width:40px;height:40px}
+.models button.lit {box-shadow:0 0 32px #7f62e148,inset 0 0 18px #8c75ff27;border-color:#b8b0ff;color:white;background:#292957}
+.models [data-model=claude] {align-self:end;margin-bottom:32px}
+.models [data-model=codex] {align-self:start;margin-top:32px}
+.hub {position:absolute;left:40%;top:53%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:10px;pointer-events:none}
+.orbit {width:116px;height:116px;display:grid;place-items:center;position:relative;border-radius:50%;background:#1d1e46;box-shadow:0 0 44px #a288ff91,0 0 110px #814cff5e,inset 0 0 16px #c9c0ff36;border:1px solid #c7adff9c}
 .orbit:before,.orbit:after {content:"";position:absolute;inset:-15px;border:1px solid #cbb1ff3b;border-radius:50%;pointer-events:none}
 .orbit:after {inset:-31px;border-color:#ae92ff1c}
 .orbit img {width:90%;animation:float 3.3s ease-in-out infinite alternate;animation-play-state:paused}
 .playing .orbit img {animation-play-state:running}
-.hub strong {position:relative;font-size:22px;letter-spacing:-.04em}
-#layer {pointer-events:auto;border-radius:11px;border:1px solid #baa8ff5e;color:#e2dcff;background:#201e42;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;font-size:14px}
+.hub strong {position:relative;font-size:21px;letter-spacing:-.04em}
+#layer {pointer-events:auto;border-radius:11px;border:1px solid #baa8ff5e;color:#e2dcff;background:#201e42;display:flex;align-items:center;justify-content:center;min-height:40px;padding:6px 14px;font-size:14px}
 #layer[aria-pressed=true],#layer:hover {background:#494079;border-color:#dfd9ff;color:white}
+#context-note {font-size:15px;color:#ffd4bb;min-height:48px;text-wrap:balance;max-width:850px;margin:auto}
+
 #wires {position:absolute;inset:0;width:100%;height:100%;z-index:-1;overflow:visible;pointer-events:none}
 #wires path {stroke-width:1.6px;stroke:#414a75;fill:none}
-#wires .lit {--tone:#80eeff;--lag:0s;--back:2.6s}
-#wires .lit.second {--tone:#baa5ff;--lag:.83s;--back:1.77s}
+#wires .lit {--tone:#80eeff;--lag:0s;--back:3.65s}
+#wires .lit.second {--tone:#baa5ff;--lag:.73s;--back:2.92s}
+#wires .lit.extra {--tone:#ffbd94;--lag:1.46s;--back:2.19s}
+#wires g:not(.lit) .track {stroke-width:1;opacity:.72}
 #wires .lit path {stroke:var(--tone)}
 #wires g:not(.lit) path:not(.track) {display:none}
 #wires .lit .shine {stroke-width:9px;filter:blur(7px);opacity:.6}
@@ -321,8 +349,8 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
 .playing .lit .pulse,.playing .lit .return {animation:transfer 4.6s linear var(--lag) infinite}
 #wires .lit .return {stroke:#ffcca9;filter:drop-shadow(0 0 6px #ffa36e);animation-delay:var(--back);animation-name:reply}
 .map:not(.playing) .lit .return {animation:none!important}
-@keyframes transfer {0%{stroke-dashoffset:12}23%,100%{stroke-dashoffset:-100}}
-@keyframes reply {0%{stroke-dashoffset:-100}23%,100%{stroke-dashoffset:12}}
+@keyframes transfer {0%{stroke-dashoffset:12}16%,100%{stroke-dashoffset:-100}}
+@keyframes reply {0%{stroke-dashoffset:-100}16%,100%{stroke-dashoffset:12}}
 .trace {max-width:980px;margin:0 auto;display:grid;grid-template-columns:1fr 44px 1fr;align-items:center;gap:32px;text-align:left}
 .trace div {padding:4px 0 4px 18px;border-left:2px solid #91eaff}
 .trace div:last-child {border-color:#ffbe9b}
@@ -339,6 +367,7 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
   .stage {margin-top:20px;height:429px;margin-bottom:10px}
   #reply {padding:14px 16px}
   #problem {margin-top:10px}
+  h1 {font-size:clamp(46px,5.1vw,76px)}
 }
 @media(max-width:1279px) {
   #reply {padding:14px 16px}
@@ -378,97 +407,116 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
   #caption {font-size:15px}
   #reply {padding:12px}
   #reply p+p {font-size:16px}
-  .nodes button {width:150px;font-size:15px;padding:10px 12px}
+  .map-title {font-size:14px}
+  .nodes .tile {font-size:12px}
+  .models button {font-size:14px}
+  .orbit {height:96px;width:96px}
+  #layer {max-width:148px}
 }
 @media(max-width:880px) {
   :root {--nav:72px}
 }
 @media(max-width:800px) {
-  .intro {margin-top:12px;width:96%}
-  h1 {font-size:clamp(29px,8.1vw,49px);line-height:1.12}
-  h1 em {display:block;line-height:1.13;white-space:normal}
-  #problem {font-size:16px;line-height:1.38;max-width:min(96%,460px);margin-top:12px}
-  .actions {gap:18px;margin-top:16px}
-  #watch {font-size:14px;gap:4px}
-  #watch small {display:none}
-  .actions button {padding:0 14px;min-height:44px;font-size:15px;gap:6px}
-  .stage {width:min(92%,490px);height:480px;margin:22px auto 4px}
-  .work,.work-stack {width:97%;left:50%;transform:none;margin-left:-48.5%}
-  .work {top:43px}
-  .work-stack {top:0;height:165px}
-  .back-tab {font-size:12px;padding-top:8px;gap:4px;top:8px;border-radius:12px;width:61%;animation-duration:4.5s}
-  .back-tab svg {width:16px;height:16px}
-  .dinner {--tilt:-4deg;left:-2%}
-  .memo {--tilt:4deg;right:-2%}
-  .files,.sheet {display:none}
-  .window {border-radius:14px;font-size:14px}
-  .titlebar {height:32px;gap:6px;font-size:13px}
-  .titlebar svg {width:17px;height:17px}
+  .intro {margin-top:10px;width:96%}
+  h1 {font-size:clamp(31px,8.9vw,48px);line-height:1.06}
+  h1 em {display:block;line-height:1.09;white-space:normal}
+  #problem {font-size:15px;line-height:1.38;max-width:min(92%,466px);min-height:4.14em;margin-top:10px}
+  .actions {display:none}
+  #mobile-watch {display:flex}
+  .compare-mode {display:flex;justify-content:center;gap:3px;padding:4px;max-width:350px;width:90%;margin:16px auto 0;background:#12193999;border:1px solid #ffffff36;border-radius:15px}
+  .compare-mode button {display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;font-weight:550;font-size:15px;flex:1;border-radius:10px}
+  .compare-mode #with {flex:1.6}
+  .compare-mode svg {width:20px;height:20px}
+  .compare-mode [aria-pressed=true] {background:#ffc7a7;--bg:#ffc7a7;color:#121836;box-shadow:0 2px 8px #0f123840}
+  .desktop {padding-top:10px}
+  .stage {width:min(92%,480px);height:auto;margin:0 auto;display:flex;align-items:center;flex-direction:column;gap:10px;touch-action:pan-y pinch-zoom}
+  .work,.scenarios,.toolbox,.trip {position:relative;top:auto;left:auto;transform:none;max-width:none;width:100%}
+  .direct .work {left:auto;transform:none}
+  .work-stack,.arcs,.pointer,.codex,.interruption,.direct .assistants,.direct .trip {display:none}
+  .trip {order:-1;height:42px;display:flex;justify-content:center;align-items:center;gap:12px}
+  .trip:before,.trip:after {color:#ffffffaa;font-size:14px}
+  .trip:before {content:"Slack"}
+  .trip:after {content:"Claude"}
+  [data-focus=slack] .trip:before,[data-focus=claude] .trip:after {color:white;font-weight:600}
+  #switcher {padding:3px 5px;gap:26px;border-radius:12px}
+  #switcher:after {content:"→";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:white}
+  [data-return=true] #switcher:after {content:"←"}
+  #switcher span {width:32px}
+  #switcher [data-tile=codex],#switcher [data-tile=whatsapp],#switcher [data-tile=notes] {display:none}
+  .work,.assistants {transition:transform .53s cubic-bezier(.24,.77,.22,1),opacity .35s}
+  .assistants {height:calc(100% - 52px);max-height:none;top:52px;left:0;width:100%;transform:translateX(120vw);opacity:0}
+  .hero:not(.direct) [data-focus=claude] .work {transform:translateX(-120vw);opacity:0}
+  .hero:not(.direct) [data-focus=claude] .assistants {transform:none;opacity:1}
+  .assistants .window.claude {position:relative;animation:none;bottom:auto;transform:none;width:100%;height:100%}
+  #blank {padding:28px 18px}
+  #blank h3 {font-size:26px}
+  .fake-input {font-size:14px}
+  #reply {padding:16px 12px}
+  #pasted {margin:0;font-size:14px}
+  #reply p+p {font-size:17px;gap:6px}
+  .window {border-radius:15px;font-size:14px}
+  .titlebar {height:36px;gap:7px;font-size:14px}
+  .titlebar svg {width:18px;height:18px}
   .titlebar i {left:14px;width:9px;height:9px;box-shadow:15px 0 #ffbd44,30px 0 #00ca4e}
-  .thread {padding:8px 12px}
-  #parcel {font-size:12px}
+  .thread {padding:11px 12px}
   .thread h3 {font-size:15px}
-  .hero:not(.direct) .chat,.tools,.compose {display:none}
-  .snapshot {margin:0 9px;padding:7px 10px}
-  #draft {margin:0;min-height:auto;line-height:1.37}
-  .draft-window {padding-bottom:9px}
-  .trip {width:100%;left:50%;height:60px;top:55%}
-  .arcs {width:145px;height:245px;top:50%;left:50%;transform:translate(-50%,-50%) rotate(90deg)}
-  #switcher {padding:5px 8px;gap:4px}
-  #switcher span {width:30px}
-  .assistants {top:auto;bottom:6px;left:50%;width:97%;height:159px;transform:translateX(-50%)}
-  .assistants .window {height:91%;width:59%}
-  .assistants .codex {top:5px;transform:rotate(5deg);right:-2%}
-  .assistants .claude {transform:rotate(-4deg);left:-2%;bottom:5px}
-  .assistants .titlebar {justify-content:start;padding-left:12px}
-  .assistants .titlebar i,.diff,.fake-input div {display:none}
-  .assistants .codex .titlebar {justify-content:end;padding:0 12px 0 0}
-  [data-focus=codex] .codex {transform:rotate(2deg) translateY(-6px);z-index:2}
-  [data-focus=claude] .claude {transform:rotate(-1deg) translateY(-5px);z-index:2}
-  .task {padding:8px;margin:12px;font-size:12px}
-  #blank {padding:13px 10px}
-  #blank h3 {font-size:18px;gap:6px}
-  #blank svg {width:22px;height:22px}
-  .fake-input {padding:7px;margin-top:10px;font-size:12px;line-height:1.2;border-radius:9px}
-  #reply {padding:8px 10px}
-  #pasted {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;padding:4px 7px;margin:0}
-  #reply p+p {font-size:14px;line-height:1.22;gap:4px;margin-top:6px}
-  #reply svg {width:16px;height:16px}
-  #transport {flex-wrap:wrap;width:min(100%,444px);row-gap:10px;margin:10px auto}
+  .chat {margin-top:8px;gap:9px;font-size:13px}
+  .chat svg {width:30px;height:30px}
+  .tools {display:none}
+  .snapshot {margin:0 10px;padding:9px 10px}
+  #draft {margin:0;min-height:auto;font-size:15px;line-height:1.4}
+  .desktop[data-app=slack] #draft {min-height:5.6em}
+  .draft-window {padding-bottom:10px}
+  .compose {margin-top:6px}
+  #transport {flex-wrap:wrap;width:min(100%,444px);row-gap:10px;margin:16px auto}
   #caption {width:calc(100% - 96px);font-size:14px;gap:8px;padding:0 10px;line-height:1.25}
   #key {min-width:42px;font-size:14px;padding:4px}
   #counter {width:100%;border:0;text-align:center;margin:0;padding:0;font-size:13px}
   .disclosure {font-size:12px;gap:4px;flex-wrap:wrap;padding:0 8px}
-  .direct .stage {height:auto;margin-top:18px;display:flex;flex-direction:column;gap:14px;align-items:center}
-  .direct .work,.scenarios,.toolbox {position:relative;top:auto;left:auto;margin:0;transform:none;width:100%;max-width:none}
-  .direct .work {animation:appear .5s ease-out}
-  .direct .scenarios,.direct .toolbox {animation:appear .48s .12s ease-out backwards}
+  .swipe-tip {display:block;font-size:13px;text-align:center;color:#fff;margin:10px auto 0}
+  .direct .scenarios,.direct .toolbox {animation:appear .35s ease-out}
+  .toolbox {overflow-anchor:none}
   #cases {display:none}
-  .mobile-cases {display:flex;align-items:center;gap:8px;justify-content:center}
-  #scenario {margin:0;width:calc(100% - 102px);min-height:43px;font-size:15px;background:#191e3d;border-color:#ffffff60;text-overflow:ellipsis}
-  .direct #draft {font-size:15px;line-height:1.4}
-  .direct .thread {padding:12px}
-  .direct .chat {margin-top:7px}
+  .mobile-cases {display:flex;align-items:center;gap:8px;justify-content:center;height:42px}
+  #scenario {margin:0;width:calc(100% - 102px);min-height:42px;font-size:16px;background:#191e3d;border-color:#ffffff60;text-overflow:ellipsis}
   [data-app=notes] .thread h3 {font-size:18px}
   [data-app=whatsapp] .chat {padding:6px 9px;width:auto}
-  .toolbox {width:min(100%,370px)}
-  .picker [data-run],#invoke {min-height:43px;padding:7px 12px;font-size:15px}
-  .pick-title {padding:0 12px 6px}
+  .picker {display:grid;grid-template-columns:1fr 1fr}
+  .picker [data-run],#invoke {min-height:42px;padding:5px 7px;font-size:14px;gap:6px}
+  #skills {grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr}
+  #skills [data-run] svg {width:16px;height:16px}
+  .picker kbd {display:none}
+  .pick-title,.skill-head {grid-column:1/-1;padding:0 8px 3px}
+  .skill-head {padding-top:6px}
   #hint {font-size:14px}
-  .map {height:558px;margin-top:28px}
-  .map:before {inset:-4%}
+  .direct #hint:empty {display:none}
   .route {margin-top:55px;padding-top:48px}
   .route h2 {font-size:clamp(29px,7.6vw,42px)}
   .route h2+p {font-size:16px}
-  .nodes {height:auto;width:100%;left:0;flex-direction:row;justify-content:space-evenly;gap:6px}
-  .models {top:auto;bottom:0}
-  .nodes button {flex-direction:column;justify-content:center;gap:7px;font-size:14px;padding:10px 4px;min-width:0;width:min(30%,110px);border-radius:16px;min-height:86px}
-  .nodes svg {height:32px;width:32px}
-  .orbit {width:86px;height:86px}
-  .hub {gap:8px}
-  .hub strong {font-size:18px;border-radius:6px;background:#141731;padding:2px 6px}
-  #layer {min-height:41px;font-size:13px;white-space:nowrap}
-  .trace {position:relative;grid-template-columns:1fr;padding-right:46px;gap:22px;margin-top:38px}
+  .map {height:auto;margin:22px auto 16px;width:min(100%,460px)}
+  .map:before {inset:-2%}
+  .wheel {position:relative;width:100%;aspect-ratio:1/1.13}
+  .nodes {position:relative;top:auto;left:auto;transform:none;max-width:none;width:100%;height:auto}
+  .map-title {font-size:14px}
+  .nodes .tile {font-size:clamp(10px,2.75vw,12px);gap:4px;min-height:55px;text-wrap:balance}
+  .nodes .tile svg {width:clamp(32px,9vw,39px);height:clamp(32px,9vw,39px);padding:3px}
+  .nodes .tile span {padding:1px 2px}
+  .sources {position:absolute;inset:0;display:block;top:9%}
+  .sources .map-title {position:absolute;left:50%;top:-9%;transform:translateX(-50%)}
+  .sources button.tile {position:absolute;left:50%;top:50%;width:23%;transform:translate(-50%,-50%) rotate(calc(var(--n)*36deg)) translateY(calc(-1 * var(--radius))) rotate(calc(var(--n)*-36deg))}
+  .sources {--radius:min(37vw,180px)}
+  .hub {left:50%;top:54.5%;gap:5px}
+  .orbit {width:clamp(62px,17vw,84px);height:clamp(62px,17vw,84px)}
+  .orbit:before {inset:-8px}
+  .orbit:after {inset:-16px}
+  .hub strong {font-size:15px;border-radius:6px;background:#141731;padding:2px 6px}
+  #layer {min-height:36px;font-size:12px;padding:4px 6px;max-width:32vw}
+  .models {margin:22px auto 16px;grid-template-columns:1fr 1fr;max-width:86%;grid-template-rows:auto auto}
+  .nodes.models button {flex-direction:row;justify-content:center;gap:7px;font-size:14px;padding:8px 4px;width:100%;border-radius:16px;min-height:48px;margin:0}
+  .models svg {width:28px;height:28px}
+  .contexts {gap:10px 2px;grid-template-columns:repeat(5,1fr);grid-template-rows:28px repeat(2,1fr)}
+  .nodes .map-title {padding:3px 8px;background:#101429;border-radius:8px}
+  .trace {position:relative;grid-template-columns:1fr;padding-right:46px;gap:22px;margin-top:28px}
   .trace p {font-size:15px}
   #trace-replay {position:absolute;right:0;top:calc(50% - 22px);background:#262d50}
 }
@@ -487,11 +535,37 @@ h1 em,.route em {margin-left:.09em;font:italic 1.055em/1 Georgia,"Times New Roma
   .actions {gap:11px}
   .actions button {font-size:14px;padding:0 10px}
   #watch {font-size:13px}
-  #draft {font-size:13px}
+  #draft {font-size:14px}
+  #skills [data-run] {font-size:13px}
+  #skills [data-run] svg {display:none}
   .disclosure {font-size:11px}
-  .nodes button {font-size:13px}
-  #reply p+p {font-size:13px}
-  .assistants .window {width:62%}
+
+  #reply p+p {font-size:15px}
+
+}
+@media(max-width:800px) and (max-height:750px) {
+  :root {--nav:58px}
+  header {height:var(--nav)}
+  .intro {margin-top:4px}
+  h1 {font-size:clamp(30px,8.5vw,39px)}
+  #problem {font-size:14px;margin-top:7px}
+  .compare-mode {margin-top:9px}
+  .chat {margin-top:6px}
+  .thread {padding:8px 12px}
+  .chat p {line-height:1.26}
+  .compose,.tools {display:none}
+  #draft {font-size:14px}
+  .desktop[data-app=slack] #draft {min-height:4.2em}
+  #transport {margin-top:12px;row-gap:7px}
+  .desktop {padding-top:7px}
+  .stage {gap:8px}
+  .assistants {height:calc(100% - 50px);top:50px}
+  #reply {padding:10px}
+  #pasted {font-size:13px}
+  #reply p+p {margin-top:9px}
+  #blank {padding:15px}
+  .fake-input {margin-top:12px}
+  .fake-input div {margin-top:10px}
 }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation:none!important;transition:none!important}

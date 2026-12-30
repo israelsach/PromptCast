@@ -65,7 +65,7 @@ for (const button of choices) {
 }
 
 const video = document.querySelector('video');
-byId('watch').addEventListener('click', () => {
+for (const id of ['watch','mobile-watch']) byId(id).addEventListener('click', () => {
   video.play().catch(() => { /* Native controls remain available. */ });
 });
 video.addEventListener('keydown', e => {

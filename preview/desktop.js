@@ -1,52 +1,5 @@
 'use strict';
 
-// Every selection and response is a local fixture. No user input or provider calls.
-const examples = [
-  {
-    app:'slack', name:'Weekly update', channel:'# launch-week', sender:'Maya Chen',
-    message:'Can you give me a line for Friday’s leadership update? I’d love to show how much signups grew this week.',
-    before:'Hey Maya, here’s the line for Friday. ',
-    selection:'Signups went from 240 to 312 this week. What’s the percentage increase? Write one sentence for the team.',
-    after:' I’ll add the chart after lunch.',
-    codex:'Weekly signups rose 30%, from 240 to 312.',
-    claude:'We had 312 signups this week, up 30% from 240 last week.',
-    skill:'Weekly Recap', result:'Signups · 312 this week, up 72 (+30%) from last week.'
-  },
-  {
-    app:'whatsapp', name:'Split dinner', channel:'Dinner crew', sender:'Noa',
-    message:'Thanks for picking up the bill last night! How much do we each owe you with the tip?',
-    before:'I had a great time last night! ',
-    selection:'I covered the $126 dinner bill. How much does each person owe if we add a 20% tip and split it between four people?',
-    after:' Next week, pizza at mine?',
-    codex:'It’s $37.80 each, including the 20% tip.',
-    claude:'With the tip, it came to $151.20 for the four of us. That’s $37.80 each.',
-    skill:'Split the Bill', result:'$126 dinner + $25.20 tip = $151.20 total. $37.80 per person.'
-  },
-  {
-    app:'notes', name:'Meeting actions', channel:'Launch review', sender:'Tuesday · 9:30 AM',
-    message:'We have a launch date. I need a short list of decisions and owners for anyone who missed the call.',
-    selection:'Pull out the decision and next steps. We agreed to launch on Friday. Maya will test mobile signup by noon Thursday. Leo will update the help page before launch.',
-    codex:'Decision — Launch Friday.\nMaya — Test mobile signup by Thursday noon.\nLeo — Update the help page before Friday.',
-    claude:'We’re launching Friday. Maya will test mobile signup by noon on Thursday, and Leo will update the help page before launch.',
-    skill:'Meeting Notes', result:'Launch on Friday\n☐ Maya · Test mobile signup by Thursday noon\n☐ Leo · Update the help page before Friday'
-  },
-  {
-    app:'slack', name:'Refine a reply', channel:'Direct message', sender:'Sam Park',
-    message:'I’m still finishing the report. Would it be okay if I sent it over tomorrow morning?',
-    selection:'help me say this kindly. i get that you’re busy but we really need the revenue numbers today or we’ll miss the board deadline. can you pls send just that part by 4?',
-    codex:'I know you’re busy. Could you send just the revenue numbers by 4 today? We need them for the board deadline. Tomorrow works for the rest.',
-    claude:'Tomorrow morning works for the full report. Could you send the revenue numbers by 4 today so we can meet the board deadline? Thanks, Sam.',
-    skill:'Refine Text', result:'Thanks for the heads-up, Sam. Tomorrow works for the report. Could you send just the revenue numbers by 4 today? That’ll help us meet the board deadline.'
-  },
-  {
-    app:'notes', name:'Pitch an idea', channel:'Product ideas', sender:'Customer interviews',
-    message:'Three people lost their place in long reports this week. I’m collecting small experiments to try next sprint.',
-    selection:'Turn this into a short proposal. Let readers bookmark a paragraph and jump back to it when they reopen a report. Start on desktop. How would we know it works?',
-    codex:'Test paragraph bookmarks on desktop. Compare how long returning readers take to find their place with and without a bookmark.',
-    claude:'Help readers pick up where they left off. Try a bookmark beside each paragraph on desktop and measure how quickly people resume reading.',
-    skill:'Product Brief', result:'Problem · Readers lose their place.\nExperiment · Test paragraph bookmarks on desktop.\nMeasure · Time to resume reading after reopening a report.'
-  }
-];
 const names = {slack:'Slack',whatsapp:'WhatsApp',notes:'Notes',claude:'Claude',codex:'Codex'};
 const hero = byId('playground'), desk = hero.querySelector('.desktop');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -56,7 +9,7 @@ const icon = (id, name) => byId(id).setAttribute('href','#'+name);
 const pointer = desk.querySelector('.pointer');
 const scenario = byId('scenario');
 const picker = byId('picker');
-const actions = [...picker.querySelectorAll('[data-run]')];
+const actions = () => [...picker.querySelectorAll('[data-run]')];
 let direct = false, selected = 0, job = null, lastAction = null;
 const initial = ['lead','ending','problem'].map(id=>byId(id).textContent);
 
@@ -68,15 +21,14 @@ function renderDraft(i) {
   setText('channel',data.channel);
   setText('sender',data.sender);
   setText('message',data.message);
-  setText('prefix',data.before || '');
+  byId('report').hidden = !data.report;
   setText('snippet',data.selection);
-  setText('suffix',data.after || '');
   desk.classList.remove('answered');
   byId('draft').scrollTop = 0;
 }
 
 // Each row is one real action in this example, including the two interruptions.
-const detour = [
+const fullDetour = [
   ['slack','⌘ C','Copy the question in Slack.',2900],
   ['codex','⌘ ⇥','Wrong window. That’s the code.',1800],
   ['claude','⌘ ⇥','Find Claude. Start a new chat.',1650],
@@ -88,6 +40,16 @@ const detour = [
   ['slack','⌘ ⇥','Find the Slack thread again.',1500],
   ['slack','⌘ V','Finally, paste the answer.',0]
 ];
+// On a phone the same window slides between Slack and Claude.
+const phoneDetour = [
+  ['slack','⌘ C','Copy the question from Slack.',2650],
+  ['claude','⌘ ⇥','Leave Slack and find Claude.',1450],
+  ['claude','⌘ V','Paste the question and ask.',2150],
+  ['claude','⌘ C','Copy the answer.',1750],
+  ['slack','⌘ ⇥','Find the draft again.',1550],
+  ['slack','⌘ V','Paste the answer back in Slack.',0]
+];
+let detour = narrow.matches ? phoneDetour : fullDetour;
 let phase = 0, clock = null;
 const switcher = byId('switcher');
 for (const app of ['slack','whatsapp','notes','codex','claude']) {
@@ -123,12 +85,11 @@ function carrySelection(back) {
   const assistant = center(desk.querySelector('.claude'));
   const [start,end] = back ? [assistant,draft] : [draft,assistant];
   const middle = center(switcher);
-  if (narrow.matches) middle[0] += back ? -26 : 26;
-  else middle[1] += back ? 88 : -88;
+  middle[1] += back ? 88 : -88;
   const point = ([x,y],scale) => 'translate('+x+'px,'+y+'px) translate(-50%,-50%) scale('+scale+')';
   parcel.hidden = false;
   parcel.classList.toggle('back',back);
-  parcel.textContent = back ? '312 signups this week, up 30%…' : 'Signups went from 240 to 312…';
+  parcel.textContent = (back ? examples[0].claude : examples[0].selection).slice(0,32)+'…';
   flight = parcel.animate([
     {transform:point(start,.6),opacity:0},
     {transform:point(middle,1),opacity:1,offset:.38},
@@ -159,27 +120,30 @@ function step(i, play = true) {
   setText('key',keys);
   setText('beat',caption);
   desk.dataset.focus = app;
-  desk.classList.toggle('ping',i===3);
+  desk.dataset.return = String(copies===2);
+  desk.classList.toggle('ping',!narrow.matches && i===3);
   desk.classList.toggle('answered',!duration);
   for (const node of switcher.children) node.classList.toggle('active',node.dataset.tile===app);
-  byId('blank').hidden = i>=3;
-  byId('reply').hidden = i<3;
-  byId('answer-line').classList.toggle('selected',i>=6);
+  const asked = i >= (narrow.matches ? 2 : 3);
+  byId('blank').hidden = asked;
+  byId('reply').hidden = !asked;
+  byId('answer-line').classList.toggle('selected',i >= (narrow.matches ? 3 : 6));
   setText('snippet',duration ? examples[0].selection : examples[0].claude);
   const notice = desk.querySelector('.interruption');
   notice.hidden = !['whatsapp','notes'].includes(app);
   if (!notice.hidden) {
-    const message = examples[app==='whatsapp'?1:2];
+    const message = examples[app==='whatsapp'?2:3];
     icon('interruption-icon',app);
     setText('interrupt-app',names[app]);
     setText('interrupt-title',message.channel);
     setText('interrupt-copy',message.message);
   }
-  pointer.hidden = reduced.matches || !duration;
+  pointer.hidden = narrow.matches || reduced.matches || !duration;
   pointer.querySelector('span').textContent = keys==='⌘ C'?'Copied':keys==='⌘ V'?'Pasted':'';
   positionPointer();
-  if (play && !reduced.matches && (i===2 || i===8)) carrySelection(i===8);
+  if (play && !narrow.matches && !reduced.matches && (i===2 || i===8)) carrySelection(i===8);
   if (!reduced.matches) byId('caption').animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:230});
+  setText('with-label',duration ? 'With PromptCast' : 'Try PromptCast');
   playback(play && duration>0);
 }
 byId('playback').onclick = () => clock ? playback(false) : step(phase===detour.length-1 ? 0 : phase);
@@ -191,6 +155,12 @@ hero.addEventListener('pointermove',e=>{
   const rect=hero.getBoundingClientRect();
   desk.style.setProperty('--dx', ((e.clientX/rect.width-.5)*22)+'px');
   desk.style.setProperty('--dy', (((e.clientY-rect.top)/rect.height-.5)*16)+'px');
+});
+
+narrow.addEventListener('change',()=>{
+  detour = narrow.matches ? phoneDetour : fullDetour;
+  phase = 0;
+  if (!direct) step(0,!reduced.matches);
 });
 
 const scenarios = desk.querySelector('.scenarios');
@@ -210,14 +180,19 @@ function mode(inPlace) {
   pointer.hidden = desk.querySelector('.interruption').hidden = true;
   byId('try').hidden = byId('transport').hidden = direct;
   byId('replay').hidden = byId('hint').hidden = scenarios.hidden = toolbox.hidden = !direct;
-  const copy = direct ? ['Now your AI is','right here.','Choose a scenario. Ask Claude or Codex, or apply a skill to the highlighted text.'] : initial;
+  setText('with-label','With PromptCast');
+  byId('before').setAttribute('aria-pressed',String(!direct));
+  byId('with').setAttribute('aria-pressed',String(direct));
+  desk.dataset.focus = 'slack';
+  const copy = direct ? ['Ask AI','right where you type.','Pick an example and choose Claude, Codex or a personal skill. The answer replaces your draft.'] : initial;
   ['lead','ending','problem'].forEach((id,i)=>setText(id,copy[i]));
 }
 function openPicker(focus = true) {
   if (!direct || job) return;
   panel(picker);
-  setText('hint','Choose an action. Only the highlighted words will change.');
-  if (focus) actions[selected===1?0:selected>=3?2:1].focus({preventScroll:true});
+  setText('hint','');
+  byId('skills').scrollTop = 0;
+  if (focus && !narrow.matches) actions()[selected===0 ? 1 : selected===2 ? 0 : 2].focus({preventScroll:true});
 }
 function choose(i,focus = false) {
   clearTimeout(job);
@@ -227,12 +202,22 @@ function choose(i,focus = false) {
   scenario.selectedIndex = i;
   for (const [n,b] of [...byId('cases').children].entries()) b.setAttribute('aria-pressed',String(n===i));
   renderDraft(i);
-  setText('skill-title',examples[i].skill);
+  const skills = byId('skills');
+  skills.replaceChildren();
+  for (const name of Object.keys(examples[i].skills)) {
+    const button = document.createElement('button');
+    button.dataset.run = 'skill';
+    button.dataset.skill = name;
+    button.innerHTML = '<svg aria-hidden="true"><use href="#pen"/></svg>';
+    button.append(name);
+    skills.append(button);
+  }
   openPicker(focus);
 }
 examples.forEach(({app,name},i)=>{
   const b = document.createElement('button');
   b.dataset.case = i;
+  b.dataset.brand = app;
   b.innerHTML = '<svg aria-hidden="true"><use href="#'+app+'"/></svg>';
   b.append(name);
   b.setAttribute('aria-label',names[app]+' · '+name);
@@ -246,14 +231,33 @@ byId('next-case').onclick = ()=>choose((selected+1)%examples.length);
 byId('try').onclick = ()=>{
   mode(true);
   choose(0,true);
-  if (desk.getBoundingClientRect().bottom>innerHeight) desk.scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'});
+  if (!narrow.matches && desk.getBoundingClientRect().bottom>innerHeight) desk.scrollIntoView({block:'nearest',behavior:reduced.matches?'instant':'smooth'});
 };
 byId('replay').onclick = ()=>{
   mode(false);
   renderDraft(0);
   step(0,true);
-  byId('try').focus({preventScroll:true});
+  if (!narrow.matches) byId('try').focus({preventScroll:true});
 };
+byId('with').onclick = ()=>{ if (!direct) byId('try').click(); };
+byId('before').onclick = ()=>{ if (direct || phase===detour.length-1) byId('replay').click(); };
+let touchStart;
+const surface = desk.querySelector('.stage');
+surface.addEventListener('touchstart',e=>{
+  touchStart = e.touches.length===1 && !e.target.closest('button,select') ? e.touches[0] : null;
+},{passive:true});
+surface.addEventListener('touchcancel',()=>{ touchStart=null; });
+surface.addEventListener('touchend',e=>{
+  const start = touchStart;
+  touchStart = null;
+  if (!start || !narrow.matches || e.touches.length) return;
+  const end = e.changedTouches[0];
+  const dx = end.clientX-start.clientX, dy = end.clientY-start.clientY;
+  if (Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)*1.7) {
+    if (!direct && dx<0) byId('with').click();
+    if (direct && dx>0) byId('before').click();
+  }
+},{passive:true});
 function cancelRun() {
   clearTimeout(job);
   job = null;
@@ -264,7 +268,7 @@ function cancelRun() {
 function run(action) {
   if (!direct || job) return;
   const data = examples[selected];
-  const label = action==='skill' ? data.skill : names[action];
+  const label = names[action] || action;
   lastAction = action;
   renderDraft(selected);
   panel(byId('progress'));
@@ -273,7 +277,7 @@ function run(action) {
   byId('stop').focus({preventScroll:true});
   job = setTimeout(()=>{
     job = null;
-    setText('snippet',action==='skill' ? data.result : data[action]);
+    setText('snippet',data.skills[action] || data[action]);
     desk.classList.add('answered');
     panel(result);
     setText('receipt',label+' · Replaced in '+names[data.app]);
@@ -281,7 +285,10 @@ function run(action) {
     byId('undo').focus({preventScroll:true});
   },reduced.matches ? 125 : 1550);
 }
-actions.forEach(b=>b.onclick = ()=>run(b.dataset.run));
+picker.addEventListener('click',e=>{
+  const button=e.target.closest('button[data-run]');
+  if (button) run(button.dataset.skill || button.dataset.run);
+});
 byId('invoke').onclick = ()=>openPicker();
 byId('cancel').onclick = byId('stop').onclick = cancelRun;
 byId('undo').onclick = ()=>choose(selected,true);
@@ -297,89 +304,14 @@ document.addEventListener('keydown',e=>{
   if (e.key==='Escape' && (job || !picker.hidden)) { e.preventDefault(); cancelRun(); }
   if (!picker.hidden && picker.contains(e.target) && ['ArrowDown','ArrowUp'].includes(e.key)) {
     e.preventDefault();
-    actions[(actions.indexOf(e.target)+(e.key==='ArrowDown'?1:-1)+actions.length)%actions.length].focus();
+    const list=actions();
+    list[(list.indexOf(e.target)+(e.key==='ArrowDown'?1:-1)+list.length)%list.length].focus();
   }
 });
 renderDraft(0);
 setText('pasted',examples[0].selection);
 setText('answer-line',examples[0].claude);
 step(0,!reduced.matches);
-
-// The map uses the same examples. Paths follow the centres of their real DOM buttons.
-const map = document.querySelector('.map');
-const wires = byId('wires');
-const sourceButtons = [...map.querySelectorAll('[data-source]')];
-const modelButtons = [...map.querySelectorAll('[data-model]')];
-const nodes = [...sourceButtons,...modelButtons];
-const layer = byId('layer');
-let source = 'slack', model = 'claude', withSkill = false;
-const svgNS = 'http://www.w3.org/2000/svg';
-const lines = nodes.map(button=>{
-  const group = document.createElementNS(svgNS,'g');
-  for (const type of ['track','shine','pulse','return']) {
-    const path = document.createElementNS(svgNS,'path');
-    path.classList.add(type);
-    path.setAttribute('pathLength','100');
-    group.append(path);
-  }
-  wires.append(group);
-  const active = ()=>button.dataset.source===source || button.dataset.model===model;
-  const select = ()=>{
-    if (button.dataset.source) source = button.dataset.source;
-    else model = button.dataset.model;
-    drawRoute();
-  };
-  button.onclick = select;
-  button.addEventListener('pointerenter',e=>{
-    if (e.pointerType==='mouse' && !active()) drawRoute(button.dataset.source,button.dataset.model);
-  });
-  button.addEventListener('pointerleave',e=>{
-    if (e.pointerType==='mouse' && !active()) drawRoute();
-  });
-  return group;
-});
-function positionMap() {
-  const base = map.getBoundingClientRect();
-  const center = el=>{
-    const r=el.getBoundingClientRect();
-    return [r.left-base.left+r.width/2,r.top-base.top+r.height/2];
-  };
-  const hub = center(map.querySelector('.orbit'));
-  nodes.forEach((button,i)=>{
-    const p = center(button);
-    const [a,b] = button.dataset.source ? [p,hub] : [hub,p];
-    const [x,y] = a, [u,v] = b, midX=(x+u)/2, midY=(y+v)/2;
-    const bend = narrow.matches ? [x,midY,u,midY] : [midX,y,midX,v];
-    const path = 'M'+a.join(' ')+' C'+bend.join(' ')+' '+b.join(' ');
-    for (const stroke of lines[i].children) stroke.setAttribute('d',path);
-  });
-}
-function drawRoute(from=source,to=model) {
-  nodes.forEach((button,i)=>{
-    const on = button.dataset.source===from || button.dataset.model===to;
-    button.setAttribute('aria-pressed',String(button.dataset.source===source || button.dataset.model===model));
-    button.classList.toggle('lit',on);
-    lines[i].classList.toggle('lit',on);
-    lines[i].classList.toggle('second',!!button.dataset.model);
-  });
-  const item = examples.find(e=>e.app===from);
-  layer.setAttribute('aria-pressed',String(withSkill));
-  layer.querySelector('span').textContent = (withSkill?'✓ ':'+ ')+item.skill;
-  layer.setAttribute('aria-label','Include '+item.skill+' skill');
-  setText('trace-from','Selected in '+names[from]);
-  setText('trace-to','Returned to '+names[from]);
-  setText('outbound',item.selection);
-  setText('inbound',withSkill ? item.result : item[to]);
-  setText('trace-label',names[to]+(withSkill?' with the '+item.skill+' skill.':' with the selection alone. Add a skill under the cat to change the instructions.'));
-  // Restart the outbound and return highlights together, including on replay.
-  for (const animation of wires.getAnimations({subtree:true})) animation.currentTime=0;
-}
-layer.onclick = ()=>{ withSkill=!withSkill; drawRoute(); };
-byId('trace-replay').onclick = ()=>drawRoute();
-new ResizeObserver(positionMap).observe(map);
-narrow.addEventListener('change',positionMap);
-drawRoute();
-new IntersectionObserver(([entry])=>map.classList.toggle('playing',entry.isIntersecting)).observe(map);
 
 // Draw a repeatable dusk landscape just on resize, independent of the animation.
 function paintSky() {
