@@ -14,8 +14,17 @@ final class Editor: ObservableObject {
     }
     @Published var phase = SkillLoader.Phase.loading
     private let loader: SkillLoader
+    var hasSkillContext: Bool { loader.hasContext }
 
     init(loader: SkillLoader = SkillLoader()) { self.loader = loader }
+
+    func refreshSkills() {
+        let wasPrompt = mode == Transform.asPrompt
+        notice = ""
+        loader.invalidate()
+        reload()
+        if !wasPrompt { mode = "" }
+    }
 
     func reload() {
         review = nil
@@ -150,7 +159,9 @@ final class Editor: ObservableObject {
                 self.reviewLinks = input.selectedSkill != nil
                 self.result = text
                 self.notice = run.contextNotice
-            case .failure(let error): self.notice = error.localizedDescription
+            case .failure(let error):
+                if input.selectedSkill != nil { self.loader.invalidate() }
+                self.notice = error.localizedDescription
             }
         }
     }
@@ -283,7 +294,7 @@ struct EditorView: View {
         .frame(minWidth:516,minHeight:365).glass()
         .onChange(of:settings.provider) {
             // An unseen editor must not start personal discovery during onboarding.
-            guard !editor.mode.isEmpty else { return }
+            guard editor.hasSkillContext else { return }
             editor.includeScreen = false
             editor.includeSlack = true
             editor.notice = ""
@@ -292,6 +303,7 @@ struct EditorView: View {
         }
         .onChange(of:settings.claudeScope(for:editor.source,includeSlack:editor.includeSlack)) { editor.review = nil }
         .onChange(of:folderPath) {
+            guard editor.hasSkillContext else { return }
             editor.reload()
             browsing = false
         }
@@ -315,7 +327,10 @@ struct EditorView: View {
     }
     @ViewBuilder private var browser: some View {
         let rows = Commands.matches(editor.skills,query)
-        CommandList(mode:$candidate,query:$query,rows:rows,skills:editor.skills,commit:selectAction,cancel:back,phase:editor.phase,retry:editor.reload)
+        CommandList(mode:$candidate,query:$query,rows:rows,skills:editor.skills,commit:selectAction,cancel:back,phase:editor.phase) {
+            if candidate != Transform.asPrompt { candidate = "" }
+            editor.refreshSkills()
+        }
             .padding(.bottom,12)
         ActionBar(busy:false,label:"Choose action") {
             Button(action:back) { CommandLabel(query.isEmpty ? "Back" : "Clear","esc") }

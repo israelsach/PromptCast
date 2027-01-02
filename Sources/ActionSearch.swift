@@ -52,44 +52,132 @@ enum Commands {
     }
 }
 
-// Owned by a single editor or picker. No skill inventory survives a context change.
-final class SkillLoader {
-    enum Phase { case loading, ready, failed }
+// The picker and editor share display metadata only. Keep at most one folder
+// per provider. Execution always discovers enabled skills again and reads the file.
+final class SkillCatalog {
     typealias Lookup = (Provider, URL?, CodexRun) throws -> [Skill]
-    private(set) var notice = ""
-    private var pending: CodexRun?
-    private let lookup: Lookup
-    private var context: (Provider,URL?)?
-
-    init(lookup: @escaping Lookup = { provider, folder, task in
+    typealias Reply = (Result<[Skill],Error>, String) -> Void
+    static let shared = SkillCatalog { provider, folder, task in
         if provider == .claude { return try ClaudeSkills.discover(run:task) }
         return try ContextServer.discover(folder:folder, run:task).skills
-    }) { self.lookup = lookup }
+    }
+
+    private final class Entry {
+        let folder: URL?
+        var snapshot: [Skill]?
+        var updated = ContinuousClock.now
+        var task: CodexRun?
+        var waiting = [UUID:Reply]()
+        init(_ folder: URL?) { self.folder = folder }
+    }
+
+    // All state belongs to the main run loop, including modal Services panels.
+    private var entries = [Provider:Entry]()
+    private let now: () -> ContinuousClock.Instant
+    private let lookup: Lookup
+
+    init(now: @escaping () -> ContinuousClock.Instant = { .now },
+         lookup: @escaping Lookup) {
+        self.now = now
+        self.lookup = lookup
+    }
+
+    func invalidate(_ provider: Provider, _ folder: URL?) {
+        guard let entry = entries[provider], entry.folder == folder else { return }
+        entry.snapshot = nil
+        if entry.waiting.isEmpty {
+            entry.task?.cancel()
+            entry.task = nil
+            entries[provider] = nil
+        }
+    }
+
+    func load(_ provider: Provider, _ folder: URL?, requiring id: String?, reply: @escaping Reply) -> (() -> Void)? {
+        if let previous = entries[provider], previous.folder != folder {
+            invalidate(provider,previous.folder)
+            entries[provider] = nil
+        }
+        let entry = entries[provider] ?? Entry(folder)
+        entries[provider] = entry
+        let age = entry.updated.duration(to:now())
+        if let snapshot = entry.snapshot, age < .seconds(30 * 60),
+           id == nil || snapshot.contains(where:{ $0.id == id }) {
+            // Never change a highlighted row or a confirmed source under the user.
+            // Older lists refresh silently for the next opening.
+            if age >= .seconds(60) { discover(provider,entry) }
+            reply(.success(snapshot),"")
+            return nil
+        }
+        entry.snapshot = nil
+        let token = UUID()
+        entry.waiting[token] = reply
+        discover(provider,entry)
+        return { [weak entry] in
+            guard let entry, entry.waiting.removeValue(forKey:token) != nil else { return }
+            if entry.waiting.isEmpty {
+                entry.task?.cancel()
+                entry.task = nil
+            }
+        }
+    }
+
+    private func discover(_ provider: Provider, _ entry: Entry) {
+        guard entry.task == nil else { return }
+        let task = CodexRun(provider:provider), lookup = self.lookup, folder = entry.folder
+        entry.task = task
+        DispatchQueue.global(qos:.userInitiated).async {
+            let result = Result { try lookup(provider,folder,task) }
+            RunLoop.main.perform(inModes:[.default,.modalPanel]) { [weak self] in
+                guard let self, entry.task === task else { return }
+                entry.task = nil
+                entry.snapshot = nil
+                if case .success(let skills) = result, !skills.isEmpty, task.contextNotice.isEmpty {
+                    entry.snapshot = skills.map { Skill(id:$0.id,file:$0.file,managed:$0.managed,claudeSource:$0.claudeSource) }
+                    entry.updated = self.now()
+                }
+                let replies = entry.waiting.values
+                entry.waiting.removeAll()
+                for reply in replies { reply(result,task.contextNotice) }
+            }
+        }
+    }
+}
+
+// One subscription per window. Closing one must not cancel another's lookup.
+final class SkillLoader {
+    enum Phase { case loading, ready, failed }
+    private(set) var notice = ""
+    private var unsubscribe: (() -> Void)?
+    private let catalog: SkillCatalog
+    private var context: (Provider,URL?)?
+    var hasContext: Bool { context != nil }
+
+    init(catalog: SkillCatalog = .shared) { self.catalog = catalog }
+    convenience init(lookup: @escaping SkillCatalog.Lookup) { self.init(catalog:SkillCatalog(lookup:lookup)) }
 
     func matches(_ provider: Provider, _ folder: URL?) -> Bool {
         context?.0 == provider && context?.1 == folder
     }
 
+    func invalidate() {
+        if let (provider,folder) = context { catalog.invalidate(provider,folder) }
+    }
+
     func cancel() {
-        pending?.cancel()
-        pending = nil
+        unsubscribe?()
+        unsubscribe = nil
         context = nil
         notice = ""
     }
 
-    func load(_ provider: Provider, _ folder: URL?, completion: @escaping (Result<[Skill],Error>) -> Void) {
+    func load(_ provider: Provider, _ folder: URL?, requiring id: String? = nil,
+              completion: @escaping (Result<[Skill],Error>) -> Void) {
         cancel()
         context = (provider,folder)
-        let task = CodexRun(), lookup = self.lookup
-        pending = task
-        DispatchQueue.global(qos:.userInitiated).async { [weak self] in
-            let outcome = Result { try lookup(provider,folder,task) }
-            RunLoop.main.perform(inModes:[.default,.modalPanel]) { [weak self] in
-                guard let self, self.pending === task else { return }
-                self.pending = nil
-                self.notice = task.contextNotice
-                completion(outcome)
-            }
+        unsubscribe = catalog.load(provider,folder,requiring:id) { [weak self] outcome, notice in
+            guard let self, self.matches(provider,folder) else { return }
+            self.notice = notice
+            completion(outcome)
         }
     }
 }

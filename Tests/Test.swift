@@ -7,12 +7,103 @@ import Foundation
         return try JSONSerialization.jsonObject(with: Data(json)) as! [String: String]
     }
 
-    static func testDiscovery() {
-        func waitFor(_ done: () -> Bool) {
-            let deadline = Date(timeIntervalSinceNow:2)
-            while !done() && Date() < deadline { RunLoop.main.run(until:Date(timeIntervalSinceNow:0.01)) }
-            precondition(done())
+    static func waitFor(_ done: () -> Bool) {
+        let deadline = Date(timeIntervalSinceNow:2)
+        while !done() && Date() < deadline { RunLoop.main.run(until:Date(timeIntervalSinceNow:0.01)) }
+        precondition(done())
+    }
+
+    static func testCatalog() throws {
+        var clock = ContinuousClock.now
+        let folder = URL(fileURLWithPath:"/demo")
+        let file = folder.appendingPathComponent("brief/SKILL.md")
+        let original = Skill(id:"brief",file:file,summary:"private description",managed:true,claudeSource:"Claude")
+        let gate = DispatchSemaphore(value:0)
+        let sequence = DispatchQueue(label:"fixture")
+        var calls = 0
+        let catalog = SkillCatalog(now:{ clock }) { provider,root,task in
+            let index = sequence.sync { calls += 1; return calls }
+            switch index {
+            case 1:
+                precondition(provider == .claude && root == nil)
+                precondition(gate.wait(timeout:.now()+2) == .success)
+                return [original]
+            case 2:
+                precondition(gate.wait(timeout:.now()+2) == .success)
+                return [Skill(id:"updated",file:file)]
+            case 3: precondition(provider == .codex && root == nil)
+            case 4: precondition(provider == .codex && root == folder)
+            case 5: precondition(provider == .claude && root == nil)
+            case 6: throw DraftError("Unavailable")
+            case 7: task.contextNotice = "Partial"
+            case 8: return []
+            default: break
+            }
+            return [Skill(id:"skill-\(index)",file:file)]
         }
+        let first = SkillLoader(catalog:catalog), second = SkillLoader(catalog:catalog)
+        var ready = false
+        first.load(.claude,nil) { _ in fatalError("Cancelled subscriber") }
+        second.load(.claude,nil) { result in
+            precondition((try? result.get().first?.id) == "brief")
+            ready = true
+        }
+        first.cancel()
+        gate.signal()
+        waitFor { ready }
+        second.cancel()
+        func immediate(_ provider: Provider = .claude) -> Skill {
+            var skill: Skill?
+            first.load(provider,nil) { skill = try? $0.get().first }
+            guard let skill else { fatalError("Expected synchronous hit") }
+            return skill
+        }
+        let cached = immediate()
+        precondition(cached.summary.isEmpty && cached.file == file && cached.managed && cached.claudeSource == "Claude")
+        precondition(sequence.sync { calls } == 1)
+        let request = try Transform.selection("$brief example",mode:Transform.asPrompt,skills:[cached],
+                                              provider:.claude,choice:.file(file))
+        for current in [[], [Skill(id:"brief",file:folder,managed:true,claudeSource:"Claude")],
+                        [Skill(id:"brief",file:file,managed:true,claudeSource:"Agents")]] {
+            do { try WritingProfile(skills:current).validate(request); fatalError("Stale skill allowed") }
+            catch is DraftError {}
+        }
+        clock += .seconds(61)
+        var firstReplies = 0
+        second.load(.claude,nil) { _ in firstReplies += 1 }
+        precondition(firstReplies == 1 && immediate().id == "brief")
+        gate.signal()
+        waitFor { immediate().id == "updated" }
+        precondition(firstReplies == 1 && sequence.sync { calls } == 2)
+        func miss(_ provider: Provider, _ folder: URL?, _ expected: String, requiring: String? = nil) {
+            var id: String?
+            first.load(provider,folder,requiring:requiring) { result in
+                switch result {
+                case .failure: id = "failed"
+                case .success(let skills): id = skills.first?.id ?? "empty"
+                }
+            }
+            precondition(id == nil)
+            waitFor { id != nil }
+            precondition(id == expected)
+        }
+        miss(.codex,nil,"skill-3")
+        miss(.codex,folder,"skill-4")
+        precondition(immediate().id == "updated")
+        clock += .seconds(1800)
+        miss(.claude,nil,"skill-5")
+        first.invalidate()
+        miss(.claude,nil,"failed")
+        miss(.claude,nil,"skill-7")
+        precondition(first.notice == "Partial")
+        miss(.claude,nil,"empty")
+        miss(.claude,nil,"skill-9")
+        miss(.claude,nil,"skill-10",requiring:"text-refinement")
+        precondition(immediate().id == "skill-10")
+        print("PASS • shared skill discovery, instant metadata, exact source checks, stable background refresh, isolation, expiry and retry.")
+    }
+
+    static func testDiscovery() {
         let old = URL(fileURLWithPath:"/old"), new = URL(fileURLWithPath:"/new")
         let gate = DispatchSemaphore(value:0)
         let finished = DispatchSemaphore(value:0)
@@ -53,6 +144,7 @@ import Foundation
 
     static func main() throws {
         testDiscovery()
+        try testCatalog()
         let sample = Transform.prompt("Synthetic question")
         let fixtureSkill = Skill(id:"test",file:URL(fileURLWithPath:"/dev/null"))
         func rejects(_ options: ContextOptions, _ request: Transform = .prompt("Synthetic question"),

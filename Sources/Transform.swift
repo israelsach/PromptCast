@@ -46,7 +46,7 @@ struct Skill: Identifiable {
 
     func instructions() throws -> String {
         guard let text = try? String(contentsOf: file, encoding: .utf8), !text.trimmed.isEmpty else {
-            throw DraftError("Couldn’t read \(id)/SKILL.md. Reopen PromptCast to refresh the list.")
+            throw DraftError("Couldn’t read \(id)/SKILL.md. Refresh skills in the action list and choose again.")
         }
         return text
     }

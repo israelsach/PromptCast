@@ -86,7 +86,7 @@ struct CommandList: View {
     let commit: () -> Void
     let cancel: () -> Void
     var phase: SkillLoader.Phase = .ready
-    var retry: () -> Void = {}
+    let refresh: () -> Void
     @State private var hovered: String?
 
     private func move(_ delta: Int) {
@@ -116,6 +116,13 @@ struct CommandList: View {
             }
             HStack(spacing:4) {
                 Text("ACTIONS").subheading()
+                if phase == .ready {
+                    Button(action:refresh) {
+                        Image(systemName:"arrow.clockwise").font(.system(size:12,weight:.medium))
+                            .frame(width:22,height:24).contentShape(Rectangle())
+                    }.buttonStyle(.plain).foregroundStyle(Ink.secondary)
+                        .accessibilityLabel("Refresh skills").help("Refresh skills (⌘R)").keyboardShortcut("r")
+                }
                 if !query.isEmpty {
                     Text("·  Esc clears the filter first").font(.system(size:11))
                 } else if Provider.current == .claude {
@@ -127,7 +134,7 @@ struct CommandList: View {
                 Text("Navigate").font(.system(size:11.5)).padding(.leading,2)
             }.foregroundStyle(Ink.faint).padding(.horizontal,16).frame(height:30)
             if phase != .ready {
-                SkillStatus(phase:phase, retry:retry)
+                SkillStatus(phase:phase, retry:refresh)
             }
             ScrollViewReader { proxy in
                 ScrollView {

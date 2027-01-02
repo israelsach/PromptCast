@@ -36,10 +36,13 @@ extension CodexRun {
         let placement = Placement(anchor:anchor,visible:visible,composer:field)
         let skill = Skill(id:"brief",file:URL(fileURLWithPath:"/private/demo/brief/SKILL.md"),managed:true,claudeSource:"test@fixture")
         let refinement = Skill(id:"text-refinement",file:URL(fileURLWithPath:"/example/SKILL.md"),claudeSource:"Claude")
+        let inventory = [refinement,skill] + (1...32).map {
+            Skill(id:"example-\($0)",file:URL(fileURLWithPath:"/private/demo/example-\($0)/SKILL.md"))
+        }
         let gate = DispatchSemaphore(value:0)
-        let loader = SkillLoader { _,_,_ in
+        let catalog = SkillCatalog { _,_,_ in
             guard gate.wait(timeout:.now()+10) == .success else { throw DraftError("Fixture timed out") }
-            return [refinement,skill]
+            return inventory
         }
         func pump(_ seconds: Double = 0.08) { RunLoop.main.run(until:Date(timeIntervalSinceNow:seconds)) }
         func wait(_ done: () -> Bool) {
@@ -154,7 +157,7 @@ extension CodexRun {
 
         let settings = ServiceSettings.shared
         let draft = "What is 16 plus 7?"
-        let action = QuickAction(text:draft,origin:nil,loader:loader,placement:placement)
+        let action = QuickAction(text:draft,origin:nil,loader:SkillLoader(catalog:catalog),placement:placement)
         let start = ProcessInfo.processInfo.systemUptime
         func elapsed() -> Int { Int(1000*(ProcessInfo.processInfo.systemUptime-start)) }
         action.show()
@@ -179,8 +182,43 @@ extension CodexRun {
         precondition(panels().isEmpty && settings.lastReceipt?.counts == counts)
         print("PASS • \(provider.ask), one picker and one submission during discovery, pet outside multiline field. Picker \(shown) ms, keyboard ready \(ready) ms, simulated completion \(elapsed()) ms.")
 
+        let warm = QuickAction(text:draft,origin:nil,loader:SkillLoader(catalog:catalog),placement:placement)
+        let reopened = elapsed()
+        warm.show()
+        precondition(warm.phase == .ready && warm.skills.count == inventory.count && panels().count == 1)
+        let warmMS = elapsed() - reopened
+        let warmPanel = panels()[0]
+        wait { warmPanel.firstResponder is NSTextView }
+        key(warmPanel,125,"\u{F701}")
+        precondition(warm.mode == refinement.id)
+        key(warmPanel,15,"r",command:true)
+        precondition(warm.phase == .loading && warm.mode.isEmpty && warm.skills.isEmpty)
+        key(warmPanel,36,"\r")
+        gate.signal()
+        wait { warm.phase == .ready }
+        precondition(warm.mode.isEmpty && CodexRun.submissions == 1)
+        warm.finish()
+        let cachedEditor = Editor(loader:SkillLoader(catalog:catalog))
+        cachedEditor.start(nil)
+        precondition(cachedEditor.phase == .ready && cachedEditor.skills.count == inventory.count)
+        if provider == .claude {
+            cachedEditor.source = "$brief draft"
+            precondition(cachedEditor.needsSkillChoice && !cachedEditor.canRun)
+        }
+        cachedEditor.source = draft
+        cachedEditor.mode = skill.id
+        cachedEditor.refreshSkills()
+        precondition(cachedEditor.phase == .loading && !cachedEditor.canRun)
+        gate.signal()
+        wait { cachedEditor.phase == .ready }
+        precondition(cachedEditor.hasSkillContext && !cachedEditor.canRun && cachedEditor.source == draft)
+        cachedEditor.reset()
+        precondition(!cachedEditor.hasSkillContext)
+        print("PASS • \(provider.rawValue) cached picker with \(inventory.count) skills ready on show in \(warmMS) ms, arrows, ⌘R, no implicit submission and cached editor.")
         if provider == .codex { return }
 
+        let loader = SkillLoader(catalog:catalog)
+        catalog.invalidate(provider,settings.folder)
         let filtered = QuickAction(text:draft,origin:nil,loader:loader,placement:placement)
         filtered.show()
         let search = panels()[0]
@@ -195,6 +233,7 @@ extension CodexRun {
             precondition(ClaudePrompt(text,skills:[],catalogPending:true) != nil)
         }
         let named = QuickAction(text:"Use brief for the update",origin:nil,loader:loader,placement:placement)
+        catalog.invalidate(provider,settings.folder)
         named.show()
         named.submit()
         precondition(named.needsSkillChoice && !named.busy)
@@ -237,8 +276,9 @@ extension CodexRun {
 
         let crowded = Placement(anchor:visible,visible:visible,composer:visible)
         let rewrite = QuickAction(text:"Synthetic draft",origin:nil,
-                                  loader:SkillLoader { _,_,_ in [refinement] },placement:crowded)
+                                  loader:SkillLoader(catalog:catalog),placement:crowded)
         rewrite.show(refineImmediately:true)
+        precondition(rewrite.phase == .ready && rewrite.mode == refinement.id)
         let chip = panels()[0]
         wait { rewrite.busy && chip.frame.size == Placement.chipSize }
         precondition(CodexRun.submissions == 2 && visible.contains(chip.frame))

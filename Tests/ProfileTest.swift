@@ -34,6 +34,11 @@ import Foundation
         let json = try JSONSerialization.jsonObject(with:data[data.firstIndex(of:123)!...]) as! [String:String]
         precondition(json["instructions"] == (try? String(contentsOf:personal,encoding:.utf8)))
         precondition(json["sourceText"] == "when can we ship?")
+        try "New instructions".write(to:personal,atomically:true,encoding:.utf8)
+        try profile.validate(selected)
+        let edited = try selected.request()
+        let changed = try JSONSerialization.jsonObject(with:edited[edited.firstIndex(of:123)!...]) as! [String:String]
+        precondition(changed["instructions"] == "New instructions")
         do { try WritingProfile().validate(selected); fatalError("Disabled file allowed") } catch is DraftError {}
         let guide = try fixture("AGENTS.md","Use short sentences.")
         precondition(WritingProfile.guidance(at:root) == "Use short sentences.")

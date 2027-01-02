@@ -97,6 +97,13 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
 
     func reload() { loadActions(refineImmediately:false) }
 
+    func refreshSkills() {
+        let wasPrompt = mode == Transform.asPrompt
+        loader.invalidate()
+        reload()
+        if !wasPrompt { mode = "" }
+    }
+
     private func loadActions(refineImmediately: Bool) {
         review = nil
         skillChoice = nil
@@ -108,7 +115,7 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
         missingRefinement = false
         mode = refineImmediately ? "" : Transform.asPrompt
         warning = ""
-        loader.load(settings.provider,settings.folder) { [weak self] outcome in
+        loader.load(settings.provider,settings.folder,requiring:refineImmediately ? "text-refinement" : nil) { [weak self] outcome in
             guard let self, self.panel != nil,
                   self.loader.matches(settings.provider,settings.folder) else { return }
             switch outcome {
@@ -125,7 +132,11 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
                         return
                     }
                     self.mode = "text-refinement"
-                    MainActor.assumeIsolated { self.submit() }
+                    // A cache hit can arrive before show() has attached the panel's content.
+                    RunLoop.main.perform(inModes:[.default,.modalPanel]) { [weak self] in
+                        guard let self, self.mode == "text-refinement" else { return }
+                        MainActor.assumeIsolated { self.submit() }
+                    }
                 }
             }
         }
@@ -241,7 +252,9 @@ final class QuickAction: NSObject, ObservableObject, NSWindowDelegate {
             case .success(let result):
                 ServiceSettings.shared.record(current)
                 self.receive(result,request:request,notice:current.contextNotice)
-            case .failure(let error): self.warning = error.localizedDescription
+            case .failure(let error):
+                if request.selectedSkill != nil { self.loader.invalidate() }
+                self.warning = error.localizedDescription
             }
         }
     }
@@ -344,7 +357,7 @@ private struct QuickView: View {
                 }.frame(height:135).padding(20)
             } else {
                 CommandList(mode:$action.mode,query:$query,rows:rows,skills:action.skills,source:action.origin?.app,
-                            selection:action.text,commit:action.submit,cancel:cancel,phase:action.phase,retry:action.reload)
+                            selection:action.text,commit:action.submit,cancel:cancel,phase:action.phase,refresh:action.refreshSkills)
                 ContextControls(screen:$action.includeScreen,slack:$action.includeSlack,
                                 choice:$action.skillChoice, text:action.text,mode:action.mode,
                                 skills:action.skills,phase:action.phase)

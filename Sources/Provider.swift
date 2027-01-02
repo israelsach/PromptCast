@@ -194,8 +194,9 @@ struct WritingProfile {
 
     func validate(_ transform: Transform) throws {
         if let selected = transform.selectedSkill, selected.managed {
-            guard let current = try? skill(selected.id), current.file == selected.file else {
-                throw DraftError("This skill changed or was disabled. Reopen the picker to choose again.")
+            guard let current = try? skill(selected.id), current.file == selected.file,
+                  current.claudeSource == selected.claudeSource else {
+                throw DraftError("This skill changed or was disabled. Refresh skills in the action list and choose again.")
             }
         }
     }
