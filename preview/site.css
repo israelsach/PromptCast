@@ -34,10 +34,10 @@ a,button,summary {transition:color .16s ease-out,background-color .16s ease-out,
 p {color:var(--sub);line-height:1.55;text-wrap:pretty}
 :root {--nav:78px}
 .band {padding:96px 0;background:#101429;border-block:1px solid var(--line);scroll-margin:0}
-.film,.guide,.ai-top {display:grid;grid-template-columns:36% 56%;justify-content:space-between;align-items:center}
+.guide,.ai-top {display:grid;grid-template-columns:36% 56%;justify-content:space-between;align-items:center}
 h2 {font-size:clamp(36px,4.2vw,64px);font-weight:500;line-height:1.06;letter-spacing:-.04em;text-wrap:balance}
 h2+p {margin-top:20px;font-size:18px}
-.screen {border-radius:16px;overflow:hidden;background:black;border:1px solid var(--line)}
+.screen {width:min(100%,1120px,138svh);margin:auto;border-radius:clamp(10px,1.5vw,20px);overflow:hidden;background:#101534;box-shadow:0 24px 72px #05091999;border:1px solid var(--line)}
 video {width:100%;display:block;aspect-ratio:16/9;background:black}
 #install,.guide {padding:88px 0;scroll-margin:8px}
 .ai-top {grid-template-columns:43% 50%}
@@ -92,8 +92,7 @@ dialog a {display:block;color:var(--accent);margin-top:8px}
   .band,#install,.guide {padding:64px 0}
   .wrap {width:89%}
   nav {gap:16px}
-  .film,.guide,.ai-top {grid-template-columns:1fr;gap:32px}
-  .film h2 br {display:none}
+  .guide,.ai-top {grid-template-columns:1fr;gap:32px}
   h2+p {max-width:560px}
 }
 @media(max-width:880px) {
