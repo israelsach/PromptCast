@@ -50,7 +50,7 @@ for (const button of choices) {
       await navigator.clipboard.writeText(promptField.value);
       if (agent.value !== name) return;
       button.classList.add('copied');
-      button.querySelector('small').textContent = 'Copied!';
+      button.querySelector('small').textContent = 'Copied';
       button.querySelector('use').setAttribute('href','#check');
       byId('feedback').textContent = 'Paste into a new ' + name + ' session on your Mac.' +
         (local ? ' Attach the source ZIP from the preview’s Downloads folder.' : '');
@@ -64,37 +64,13 @@ for (const button of choices) {
   });
 }
 
-const scene = document.querySelector('.scene');
-const ask = byId('ask'), selection = byId('selection');
-const question = selection.firstElementChild;
-ask.addEventListener('click', () => {
-  if (scene.classList.contains('typing')) return;
-  if (scene.classList.contains('answered')) {
-    scene.classList.remove('answered');
-    selection.replaceChildren(question);
-    ask.querySelector('span').textContent = 'Ask Codex';
-    ask.setAttribute('aria-label','Try the Ask Codex example offline');
-    return;
-  }
-  scene.classList.add('typing');
-  ask.setAttribute('aria-busy','true');
-  ask.querySelector('span').textContent = 'Writing…';
-  setTimeout(() => {
-    scene.classList.replace('typing','answered');
-    selection.textContent = 'Novel Brews · Chai-Fi · Plot Twist';
-    ask.removeAttribute('aria-busy');
-    ask.querySelector('span').textContent = 'Try again';
-    ask.setAttribute('aria-label','Reset the offline example');
-  },matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1250);
-});
-
-const movie = byId('movie'), video = movie.querySelector('video');
-byId('watch').addEventListener('click', () => {
-  movie.showModal();
+const video = document.querySelector('video');
+for (const id of ['watch','mobile-watch']) byId(id).addEventListener('click', () => {
   video.play().catch(() => { /* Native controls remain available. */ });
 });
-movie.addEventListener('close', () => video.pause());
-movie.addEventListener('click', event => { if (event.target === movie) movie.close(); });
+video.addEventListener('keydown', e => {
+  if (e.key === 'Escape') video.pause();
+});
 
 function revealSection() {
   const item = byId(location.hash.slice(1));
@@ -108,3 +84,19 @@ document.querySelectorAll('a[href="#work"]').forEach(link => link.addEventListen
   byId('work').open = true;
 }));
 revealSection();
+
+const menu = byId('menu');
+function setMenu(open) {
+  menu.setAttribute('aria-expanded',String(open));
+  byId('links').classList.toggle('open',open);
+}
+menu.onclick = () => setMenu(!byId('links').classList.contains('open'));
+document.addEventListener('click',e => {
+  if (!menu.contains(e.target)) setMenu(false);
+});
+document.addEventListener('keydown',e => {
+  if (e.key === 'Escape' && byId('links').classList.contains('open')) {
+    setMenu(false);
+    menu.focus();
+  }
+});

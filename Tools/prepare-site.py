@@ -1,5 +1,6 @@
 """Stage the static install page. No credentials or publishing operations."""
 import argparse
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -51,17 +52,29 @@ with TemporaryDirectory(dir=dest.parent) as directory:
             parser.error(f"Checksum mismatch for {name}. Refusing to stage.")
     if args.pages:
         shutil.rmtree(downloads)
-    for name in ("index.html", "site.js", "site.css", "release.js",
-                 "assets/icon.png", "assets/dusk.svg", "assets/pet-0.png",
-                 "assets/pet-1.png", "Demo/PromptCast-GitHub.mp4"):
+    for name in ("index.html", "site.js", "examples.js", "desktop.js", "journey.js", "site.css", "release.js",
+                 "assets/icon.png", "assets/pet-0.png",
+                 "assets/pet-1.png", "Demo/PromptCast-Walkthrough.mp4",
+                 "Demo/PromptCast-Walkthrough.jpg", "Demo/PromptCast.en.vtt"):
         source = docs / name
         if source.is_symlink() or not source.resolve().is_relative_to(docs.resolve()):
             parser.error(f"Unexpected file outside Docs: {name}")
         target = stage / name
         target.parent.mkdir(exist_ok=True)
         shutil.copyfile(source, target)
+    page = stage / "index.html"
     if args.preview:
-        page = stage / "index.html"
-        page.write_text(page.read_text().replace("<body>", "<body data-local-preview>"))
+        # Browsers may block external caption files when opened via file://.
+        captions = "Demo/PromptCast.en.vtt"
+        data = base64.b64encode((stage / captions).read_bytes()).decode("ascii")
+        html = page.read_text().replace("<body>", "<body data-local-preview>")
+        page.write_text(html.replace(captions, "data:text/vtt;base64," + data))
+    else:
+        # Refresh cached scripts and styles together when the page changes.
+        html = page.read_text()
+        for asset in ("site.css", "release.js", "site.js", "examples.js", "desktop.js", "journey.js"):
+            version_id = hashlib.sha256((stage / asset).read_bytes()).hexdigest()[:10]
+            html = html.replace(f'"{asset}"', f'"{asset}?v={version_id}"')
+        page.write_text(html)
     stage.rename(dest)
 print(f"Verified {tag}. Open {dest / 'index.html'}")

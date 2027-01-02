@@ -3,71 +3,310 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#faf9ff">
-  <title>PromptCast — Prompt from anywhere on your Mac</title>
-  <meta name="description" content="Ask Codex or Claude Code right where you type. Install PromptCast on your Mac and try an offline demo without granting permissions.">
+  <meta name="theme-color" content="#101534">
+  <title>PromptCast — Stop switching apps to ask AI</title>
+  <meta name="description" content="Try PromptCast in a guided Slack, WhatsApp or Notes demo. Ask Codex or Claude on your Mac and get answers back in your draft.">
   <link rel="icon" href="assets/icon.png">
   <link rel="stylesheet" href="site.css">
   <script defer src="release.js"></script>
   <script defer src="site.js"></script>
+  <script defer src="examples.js"></script>
+  <script defer src="desktop.js"></script>
+  <script defer src="journey.js"></script>
 </head>
 <body>
-<svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<svg class="icons" focusable="false" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H6a3 3 0 0 0-3 3v8a1 1 0 0 0 1 1h1"/></symbol>
   <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 6"/></symbol>
   <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
   <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 1a11.2 11.2 0 0 0-3.54 21.83c.56.11.77-.24.77-.54v-2.14c-3.13.67-3.78-1.32-3.78-1.32-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16.99 1.72 2.62 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.12-1.24-5.12-5.53 0-1.22.44-2.22 1.16-3-.12-.28-.5-1.43.11-2.97 0 0 .95-.3 3.09 1.14a10.7 10.7 0 0 1 5.62 0c2.14-1.44 3.08-1.14 3.08-1.14.62 1.54.23 2.69.12 2.97.72.78 1.15 1.78 1.15 3 0 4.3-2.62 5.25-5.13 5.53.41.35.77 1.02.77 2.07v3.13c0 .3.21.65.78.54A11.2 11.2 0 0 0 12 1Z"/></symbol>
   <symbol id="apple" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M17.33 12.78c.03 3.45 3.03 4.6 3.06 4.61-.02.08-.48 1.64-1.59 3.24-.96 1.38-1.95 2.76-3.51 2.79-1.53.03-2.02-.91-3.77-.91-1.74 0-2.29.88-3.73.94-1.51.05-2.66-1.5-3.63-2.88-1.96-2.85-3.45-8.04-1.43-11.55 1-1.74 2.78-2.84 4.73-2.88 1.48-.03 2.88 1 3.77 1 .9 0 2.58-1.23 4.35-1.05.74.03 2.82.29 4.16 2.25-.1.07-2.5 1.46-2.41 4.44ZM14.57 4.21c.8-.97 1.34-2.31 1.19-3.65-1.15.04-2.54.77-3.36 1.73-.74.85-1.39 2.21-1.21 3.52 1.27.1 2.56-.65 3.38-1.6Z"/></symbol>
+  <symbol id="cat" viewBox="0 0 40 36">
+    <path fill="currentColor" stroke="none" d="M2 14 4 1q.5-2 3 0l8 5q5-1 10 0l8-5q2.5-2 3 0l2 13q4 20-18 20T2 14Z"/>
+    <rect x="5" y="11" width="30" height="19" rx="9" fill="var(--bg)" stroke="none"/>
+    <path d="M14 18v5m12-5v5" stroke="currentColor" stroke-width="3"/>
+  </symbol>
+  <symbol id="slack" viewBox="0 0 32 32" stroke="none">
+    <path id="part" d="M13 2a3 3 0 0 0 0 6h3V5a3 3 0 0 0-3-3ZM5 10a3 3 0 0 0 0 6h8a3 3 0 0 0 0-6Z" fill="#36c5f0" transform="translate(-1 -1)"/>
+    <path d="M19 1a3 3 0 0 0-2 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-4-3Zm9 8a3 3 0 0 0-3 3v3h3a3 3 0 0 0 0-6Z" fill="#2eb67d"/>
+    <path d="M20 31a3 3 0 0 0 0-6h-3v3a3 3 0 0 0 3 3Zm8-8a3 3 0 0 0 0-6h-8a3 3 0 0 0 0 6Z" fill="#ecb22e"/>
+    <path d="M12 31a3 3 0 0 0 3-3v-8a3 3 0 0 0-6 0v8a3 3 0 0 0 3 3Zm-8-8a3 3 0 0 0 3-3v-3H4a3 3 0 0 0 0 6Z" fill="#e01e5a"/>
+  </symbol>
+  <symbol id="whatsapp" viewBox="0 0 32 32"><circle cx="16" cy="16" r="16" fill="#21c969" stroke="none"/><path d="M7 26l1-5a10 10 0 1 1 4 4Z" stroke="white" stroke-width="1.75" fill="none"/><path fill="white" stroke="none" d="M11 11q1-1 2-.8l2 4-1.4 1.5q1.3 3 4.2 3.6l1.5-1.8 3.5 1.7q0 3.8-4.4 3-5-1.1-7.6-6.6Q9.5 13 11 11Z"/></symbol>
+  <symbol id="notes" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="white" stroke="none"/><path fill="#ffcc4d" stroke="none" d="M0 9V7Q0 0 7 0h18q7 0 7 7v2Z"/><path d="M5 15h22M5 20h22M5 25h22" stroke="#afaeb6" stroke-width="1.4"/></symbol>
+  <symbol id="restore" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="m3 21 1-5L17 3q1-1 2 0l2 2q1 1 0 2L8 20Zm11-15 4 4"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8Z" fill="currentColor"/></symbol>
+  <symbol id="avatar" viewBox="0 0 40 40" stroke="none">
+    <rect width="40" height="40" rx="8" fill="#f8cb97"/>
+    <path d="M5 34Q-2 6 16 4 34 0 33 20L37 35Z" fill="#3d2832"/>
+    <path d="M4 40q4-13 16-12t16 12" fill="#53359e"/>
+    <path d="M15 22v9q6 6 10 0v-8" fill="#c9754a"/>
+    <path d="M13 15Q14 4 25 12l5 3q2 16-9 13-6-1-7-6-5 0-4-5z" fill="#f8a671"/>
+    <path d="M8 16Q10 3 22 6t10 11l-7-5q-2-2-2-4-2 7-15 8" fill="#3d2832"/>
+    <path d="M19 17v2m8-2v2m-6 4q1.5 2 4 0" fill="none" stroke="#472632" stroke-width="1.5"/>
+  </symbol>
+  <symbol id="avatar2" viewBox="0 0 40 40" stroke="none">
+    <rect width="40" height="40" rx="8" fill="#b8ddef"/>
+    <path d="M0 40q8-15 19-13t20 13" fill="#29766a"/>
+    <path d="M15 23v8q4 6 10 0V19" fill="#995332"/>
+    <path d="M12 15q1-12 18-3 2 17-7 17-7 0-9-7-6 1-4-5z" fill="#bc7448"/>
+    <path d="M8 19Q1 10 10 8q1-7 7-4 7-6 11 0 9 2 2 10l-3-3-12 2-2 5-2-2z" fill="#291e26"/>
+    <path d="M19 17v2m8-2v2m-6 4q1.5 2 4 0" stroke="#2a1b21" stroke-width="1.5" fill="none"/>
+  </symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="m2 6 2 2 4-5M11 6h11M2 13l2 2 4-5m3 3h11M2 20h5m4 0h11"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="claude" viewBox="0 0 40 40" stroke="#da7048" stroke-width="4">
+    <path d="M2 19l35 3M4 28 36 13M9 34 31 6M18 38 22 2M28 36 12 4M35 31 5 9"/>
+  </symbol>
+  <symbol id="codex" viewBox="0 0 40 40" stroke="none"><path fill="#2666e3" d="M10 35C-1 33 0 16 6 13 7 4 17 0 24 5 34 3 41 15 37 23 40 32 29 39 22 35Z"/><path fill="none" stroke="white" stroke-width="3" d="m12 14 6 6-6 6m9 0h7"/></symbol>
+  <symbol id="messages" viewBox="0 0 40 40" stroke="none">
+    <rect width="40" height="40" rx="10" fill="#35c957"/><path fill="white" d="M20 6a15 13 0 1 1-5 25l-8 3 3-6A15 13 0 0 1 20 6"/>
+  </symbol>
+  <symbol id="notion" viewBox="0 0 40 40">
+    <path stroke="#161619" stroke-width="2.2" d="M4 7 30 5 36 10 36 34 10 36 4 30ZM4 7 10 12 36 10M10 12V36"/>
+    <path stroke="#161619" stroke-width="3.2" d="M16 30V16L28 29V15M14 16H18M26 15H30M14 30H18"/>
+  </symbol>
+  <symbol id="teams" viewBox="0 0 40 40" stroke="none">
+    <circle fill="#8784e9" cx="21" cy="9" r="7"/><circle fill="#5656b7" cx="33" cy="12" r="5"/>
+    <path fill="#5353b7" d="M25 18H39V26A7 7 0 0 1 25 26Z"/><path fill="#8280df" d="M11 17H31V27A10 10 0 0 1 11 27Z"/>
+    <rect x="1" y="12" width="21" height="21" rx="3" fill="#474aa6"/><path stroke="white" stroke-width="2.6" d="M6 17H17M11.5 17V28"/>
+  </symbol>
+  <symbol id="discord" viewBox="0 0 40 40" stroke="none">
+    <rect width="40" height="40" rx="10" fill="#5865f2"/>
+    <path fill="white" d="M9 11Q13 9 16 9L17 12H23L24 9Q28 9 31 11Q36 19 35 28L28 31L26 28L30 25Q20 30 10 25L14 28L12 31L5 28Q4 20 9 11"/>
+    <ellipse fill="#5865f2" cx="15" cy="21" rx="2.7" ry="3.3"/><ellipse fill="#5865f2" cx="25" cy="21" rx="2.7" ry="3.3"/>
+  </symbol>
+  <symbol id="docs" viewBox="0 0 40 40" stroke="none">
+    <path fill="#4385ef" d="M7 3H25L34 12V37H7Z"/><path fill="#a9c9fc" d="M25 3V12H34Z"/>
+    <path stroke="white" stroke-width="2" d="M13 18H28M13 23H28M13 28H23"/>
+  </symbol>
+  <symbol id="vscode" viewBox="0 0 40 40" stroke="none">
+    <path fill="#0876ba" d="m3 12 5-4 24 18-4 10Z"/><path fill="#139bea" d="m3 28 5 4 24-18-4-10Z"/>
+    <path fill="#20aff7" d="M28 4 37 8V32L28 36Z"/>
+  </symbol>
+  <symbol id="safari" viewBox="0 0 40 40" stroke="none">
+    <circle fill="#1389ef" cx="20" cy="20" r="18"/><circle stroke="white" stroke-width="2.8" stroke-dasharray="1 3" cx="20" cy="20" r="15"/>
+    <path fill="#ff403d" d="M31 8 23 23 17 17Z"/><path fill="white" d="M9 32 23 23 17 17Z"/>
+  </symbol>
+  <symbol id="gmail" viewBox="0 0 40 40" stroke-width="6">
+    <path stroke="#4285f4" d="M5 30V11"/><path stroke="#34a853" d="M35 30V11"/>
+    <path stroke="#e94235" d="M5 11 20 22 35 11"/><path stroke="#b92d22" d="M5 11V15"/><path stroke="#fbbc04" d="M35 11V15"/>
+  </symbol>
+  <symbol id="drive" viewBox="0 0 40 40" stroke="none">
+    <path fill="#2584f4" d="M2 27H38L33 36H7Z"/><path fill="#19a65e" d="M2 27 15 4H25L7 36Z"/><path fill="#fbbd08" d="M15 4H25L38 27H28Z"/>
+  </symbol>
+  <symbol id="calendar" viewBox="0 0 40 40" stroke="none">
+    <path fill="#3583ed" d="M4 4H36V29L29 36H4Z"/><path fill="#0fa658" d="M4 29H29V36H4Z"/><path fill="#ffbf0e" d="M29 11H36V29H29Z"/><path fill="#e7473b" d="M29 29H36L29 36Z"/>
+    <path fill="white" d="M11 11H29V29H11Z"/><path stroke="#3583ed" stroke-width="2" d="M15 16H20L17 19Q23 22 16 24M23 17L25 16V24"/>
+  </symbol>
+  <symbol id="icloud" viewBox="0 0 40 40" stroke="none">
+    <path fill="#eb5652" d="M0 11V9Q0 0 9 0H31Q40 0 40 9V11Z"/>
+    <path stroke="#272838" stroke-width="3" d="M9 20 14 16V32M21 17H31L24 32"/>
+  </symbol>
+  <symbol id="space" viewBox="0 0 40 40">
+    <path stroke="#171d34" stroke-width="2.5" d="M5 10 20 2 35 10V29L20 38 5 29ZM5 10 20 19 35 10M20 19V38M12 15 27 6M27 15V33M5 20 20 29"/>
+  </symbol>
+  <symbol id="folder" viewBox="0 0 40 40" stroke="none">
+    <path fill="#3090dc" d="M2 8H15L20 12H38V32H2Z"/><rect fill="#6bc5fe" x="2" y="14" width="36" height="19" rx="3"/>
+  </symbol>
+  <symbol id="style" viewBox="0 0 40 40">
+    <rect width="40" height="40" rx="9" stroke="none" fill="#6b5ed5"/><path stroke="white" stroke-width="2.5" d="M9 29 14 25 27 8 32 12 18 29 9 31ZM24 12 29 16M22 31H32"/>
+  </symbol>
 </svg>
-<header class="wrap">
-  <a class="brand" href="#headline"><img src="assets/icon.png" alt="" width="50" height="50">PromptCast</a>
-  <nav aria-label="Main">
+<header id="top" class="wrap">
+  <a class="brand" href="#top"><svg aria-hidden="true"><use href="#cat"/></svg>PromptCast</a>
+  <nav id="links" aria-label="Main">
+    <a href="#journey">How it works</a>
+    <a href="#how" id="mobile-watch">Watch the demo</a>
     <a href="#install">Install with AI</a>
-    <a href="#work">Work Mac?</a>
-    <a class="repo" aria-label="GitHub repository" href="https://github.com/israelsach/PromptCast"><svg aria-hidden="true"><use href="#github"/></svg>GitHub <span aria-hidden="true">↗</span></a>
+    <a href="#work" class="corporate">Work Mac?</a>
+    <a class="repo" href="https://github.com/israelsach/PromptCast" aria-label="GitHub repository"><svg aria-hidden="true"><use href="#github"/></svg>GitHub</a>
   </nav>
+  <button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></svg></button>
+  <a id="download" class="btn" href="https://github.com/israelsach/PromptCast/releases/latest"><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac</a>
 </header>
-<main class="wrap">
-  <section class="hero" aria-labelledby="headline">
-    <div class="intro">
-      <h1 id="headline">Prompt from<br><em>anywhere.</em></h1>
-      <p>Select text in a message, note or email. Ask Codex or Claude Code and get the answer right where you’re typing.</p>
-      <div class="actions">
-        <a class="btn primary" id="download" href="https://github.com/israelsach/PromptCast/releases/latest"><svg aria-hidden="true"><use href="#apple"/></svg>Download for Mac</a>
-        <button class="btn watch" id="watch"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4a1 1 0 0 1 1.6-.9l13 8a1.1 1.1 0 0 1 0 1.8l-13 8A1 1 0 0 1 6 20Z"/></svg>Watch demo <small>0:48</small></button>
-      </div>
-      <p class="meta">macOS 14+ <span>·</span> Apple silicon &amp; Intel <span>·</span> Free &amp; open source</p>
-      <a class="corporate" href="#work">On a work Mac? Check before installing <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+<main>
+<section id="playground" class="hero" aria-labelledby="headline">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="intro">
+    <h1 id="headline"><span id="lead">Stop switching apps</span> <em id="ending">to ask AI.</em></h1>
+    <p id="problem">Select text on your Mac. Ask Claude or Codex, or run a personal skill. Get the answer right where you’re typing.</p>
+    <div class="actions">
+      <button id="try"><svg aria-hidden="true"><use href="#cat"/></svg>Try PromptCast<svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <button id="replay" hidden><svg aria-hidden="true"><use href="#restore"/></svg>Replay the detour</button>
+      <a id="watch" href="#how"><svg aria-hidden="true"><use href="#play"/></svg>Watch the demo <small>0:48</small></a>
     </div>
-    <div class="scene" aria-label="Interactive example with a built-in answer">
-      <div class="note">
-        <div class="bar"><i></i><i></i><i></i><span>Notes</span></div>
-        <div class="paper"><strong>Bookshop café</strong>
-          <div aria-live="polite" id="selection"><mark>Suggest 3 names for our café.</mark></div>
+  </div>
+  <div class="compare-mode" role="group" aria-label="Compare workflows">
+    <button id="before" aria-pressed="true">Before</button>
+    <button id="with" aria-pressed="false"><svg aria-hidden="true"><use href="#cat"/></svg><span id="with-label">With PromptCast</span></button>
+  </div>
+  <div class="desktop" data-app="slack">
+    <div class="stage">
+      <div class="scenarios" role="group" aria-label="Choose a prepared example" hidden>
+        <div id="cases"></div>
+        <div class="mobile-cases">
+          <button id="prev-case" aria-label="Previous example"><svg><use href="#arrow"/></svg></button>
+          <select id="scenario" aria-label="Choose a prepared example"></select>
+          <button id="next-case" aria-label="Next example"><svg><use href="#arrow"/></svg></button>
         </div>
       </div>
-      <div class="picker">
-        <div class="pet"><img src="assets/pet-0.png" alt=""><img src="assets/pet-1.png" alt=""></div>
-        <div class="pick-title"><span>PromptCast</span><small>Example</small></div>
-        <button id="ask" aria-label="Try the Ask Codex example offline">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3q0 8-8 8 8 0 8 9 0-9 8-9-8 0-8-8Zm9 0v5m-2.5-2.5h5m-3 10v5m-2.5-2.5h5"/></svg>
-          <span>Ask Codex</span><kbd>↵</kbd>
-        </button>
-        <svg class="cursor" viewBox="0 0 32 36" aria-hidden="true"><path d="M3 2v27l7-7 6 12 6-3-6-12h11Z" stroke="white" stroke-width="2.3" stroke-linejoin="round" fill="#171629"/></svg>
+      <div class="work">
+        <div class="work-stack" aria-hidden="true">
+          <div class="back-tab discord"><svg><use href="#discord"/></svg>Discord</div>
+          <div class="back-tab safari"><svg><use href="#safari"/></svg>Safari</div>
+          <div class="back-tab teams"><svg><use href="#teams"/></svg>Teams</div>
+          <div class="back-tab messages"><svg><use href="#messages"/></svg>Messages</div>
+          <div class="back-tab dinner"><svg><use href="#whatsapp"/></svg>WhatsApp</div>
+          <div class="back-tab memo"><svg><use href="#notes"/></svg>Notes</div>
+        </div>
+        <div class="window draft-window">
+          <div class="titlebar"><i></i><svg aria-hidden="true"><use id="app-icon" href="#slack"/></svg><span id="app-name">Slack</span></div>
+          <div class="thread">
+            <h3 id="channel"># launch-week</h3>
+            <div class="chat"><svg aria-hidden="true"><use href="#avatar"/></svg><div><b id="sender">Maya Chen</b> <time>10:41 AM</time>
+              <p id="message"></p></div></div>
+          </div>
+          <table id="report" hidden>
+            <caption>Sample report · Paid upgrades</caption>
+            <thead><tr><th>Region</th><th>April</th><th>May</th></tr></thead>
+            <tbody>
+              <tr><th>Americas</th><td>200</td><td>250</td></tr>
+              <tr><th>Europe</th><td>120</td><td>140</td></tr>
+              <tr><th>Asia Pacific</th><td>80</td><td>90</td></tr>
+            </tbody>
+          </table>
+          <div class="snapshot">
+            <div class="tools" aria-hidden="true"><b>B</b>　<i>I</i>　<u>U</u>　<s>S</s>　 │　 ☷　 ☰　 │　 &lt;/&gt;</div>
+            <p id="draft"><mark id="snippet"></mark></p>
+            <div class="compose" aria-hidden="true">⊕　Aa　☺　@ <span>➤</span></div>
+          </div>
+        </div>
+        <div class="interruption window" hidden>
+          <div class="titlebar"><i></i><svg><use id="interruption-icon" href="#whatsapp"/></svg><span id="interrupt-app"></span></div>
+          <h3 id="interrupt-title"></h3>
+          <p id="interrupt-copy"></p>
+        </div>
+      </div>
+      <div class="trip" aria-hidden="true">
+        <svg class="arcs" viewBox="0 0 300 240" preserveAspectRatio="none">
+          <defs>
+            <marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="m1 1 7 4-7 4" stroke="white" stroke-width="1.6" fill="none"/></marker>
+          </defs>
+          <path d="M5 85Q150 -20 292 85" marker-end="url(#tip)"/>
+          <path d="M295 155Q150 260 8 155" marker-end="url(#tip)"/>
+        </svg>
+        <div id="switcher"></div>
+      </div>
+      <div class="assistants" aria-hidden="true">
+        <div class="window codex">
+          <div class="titlebar"><i></i><svg><use href="#codex"/></svg>Codex</div>
+          <div class="task">Fix the signup chart on mobile.</div>
+          <div class="diff">SignupChart.tsx　<b>+12</b> <span>−4</span><br><code>+ maxWidth: '100%'</code></div>
+        </div>
+        <div class="window claude">
+          <div class="titlebar"><i></i><svg><use href="#claude"/></svg>Claude</div>
+          <div id="blank">
+            <h3><svg><use href="#claude"/></svg> Good morning</h3>
+            <div class="fake-input">How can I help you today?<div>＋ <b>↑</b></div></div>
+          </div>
+          <div id="reply" hidden>
+            <p id="pasted"></p>
+            <p><svg><use href="#claude"/></svg><mark id="answer-line"></mark></p>
+          </div>
+        </div>
+      </div>
+      <span id="parcel" aria-hidden="true" hidden></span>
+      <div class="pointer" aria-hidden="true" hidden>
+        <svg viewBox="0 0 32 36"><path d="M3 2 27 19 16 20 11 31Z" fill="#11142C" stroke="white" stroke-width="2.5"/></svg>
+        <span></span>
+      </div>
+      <div class="toolbox" hidden>
+        <div class="picker" id="picker" role="group" aria-label="PromptCast actions" hidden>
+          <div class="pick-title"><svg><use href="#cat"/></svg>PromptCast <button id="cancel" aria-label="Close picker">Esc</button></div>
+          <button id="ask" data-run="codex"><svg><use href="#codex"/></svg>Ask Codex <kbd>↵</kbd></button>
+          <button data-run="claude"><svg><use href="#claude"/></svg>Ask Claude <kbd>↵</kbd></button>
+          <div class="skill-head">Personal skills</div>
+          <div id="skills" role="group" aria-label="Example personal skills"></div>
+        </div>
+        <div id="progress" hidden>
+          <div class="pet"><img src="assets/pet-0.png" alt=""><img src="assets/pet-1.png" alt=""></div>
+          <span id="writing"></span><button id="stop">Stop</button>
+        </div>
+        <div class="result" hidden>
+          <span id="receipt"></span>
+          <button id="undo"><svg><use href="#restore"/></svg>Undo</button>
+          <button id="rerun">Replay</button>
+        </div>
+        <button id="invoke" aria-controls="picker" hidden><svg><use href="#cat"/></svg>Open PromptCast <kbd>⌃⌥ Space</kbd></button>
       </div>
     </div>
-  </section>
+    <div id="transport" role="group" aria-label="Copy and paste walkthrough">
+      <button id="playback" aria-label="Pause walkthrough"><svg><use href="#pause"/></svg></button>
+      <div id="caption"><kbd id="key">⌘ C</kbd><span id="beat">Copy the question from Slack</span></div>
+      <button id="next" aria-label="Next step"><svg><use href="#arrow"/></svg></button>
+      <span id="counter"></span>
+    </div>
+    <button id="pause-tour" hidden><svg aria-hidden="true"><use href="#pause"/></svg>Pause demo</button>
+    <p id="hint" role="status" hidden></p>
+    <p class="swipe-tip">Swipe to compare</p>
+  </div>
+</section>
+<section id="how" class="band">
+  <div class="wrap">
+    <div class="screen">
+      <video controls playsinline preload="metadata" src="Demo/PromptCast-Walkthrough.mp4"
+             poster="Demo/PromptCast-Walkthrough.jpg" aria-label="How PromptCast answers in Slack and uses a personal skill in WhatsApp">
+        <track kind="captions" src="Demo/PromptCast.en.vtt" srclang="en" label="English">
+        <a href="Demo/PromptCast-Walkthrough.mp4">Download the narrated demo</a>
+      </video>
+    </div>
+    <figure class="route" id="journey" aria-labelledby="journey-title">
+      <figcaption>
+        <h2 id="journey-title">Your apps. <em>One shortcut.</em></h2>
+        <p>Pick where you’re writing, choose an assistant, then explore what it can read with your approval.</p>
+      </figcaption>
+      <div class="map">
+        <svg id="wires" aria-hidden="true"></svg>
+        <div class="wheel">
+          <div class="nodes sources" role="group" aria-label="Where you write">
+            <span class="map-title">Where you write</span>
+          </div>
+          <div class="hub">
+            <div class="orbit"><img src="assets/icon.png" alt=""></div>
+            <strong>PromptCast</strong>
+            <button id="layer" aria-pressed="false"><span></span></button>
+          </div>
+        </div>
+        <div class="nodes models" role="group" aria-label="AI assistant">
+          <span class="map-title">Your assistant</span>
+          <button data-model="claude"><svg><use href="#claude"/></svg>Claude</button>
+          <button data-model="codex"><svg><use href="#codex"/></svg>Codex</button>
+        </div>
+        <div class="nodes contexts" role="group" aria-label="Optional context">
+          <span class="map-title">Optional context</span>
+        </div>
+      </div>
+      <div class="trace">
+        <div><span id="trace-from"></span><p id="outbound"></p></div>
+        <button id="trace-replay" aria-label="Replay request path" title="Replay request path"><svg><use href="#restore"/></svg></button>
+        <div><span id="trace-to"></span><p id="inbound" aria-live="polite"></p></div>
+      </div>
+    </figure>
+  </div>
+</section>
+<div class="wrap">
   <section id="install" aria-labelledby="assistant-title">
     <div class="ai-top">
       <div class="instructions">
-        <h2 id="assistant-title">Install with your AI assistant</h2>
-        <p>Copy a prompt and paste it into a new session on your Mac. Your assistant will check your setup and build PromptCast locally.</p>
+        <h2 id="assistant-title">Install with Codex or Claude Code</h2>
+        <p>Paste the install prompt into a new session on your Mac. Your assistant will check your setup and build PromptCast from source.</p>
       </div>
       <div class="choices">
         <button class="choice" data-agent="Codex">
           <svg class="provider" viewBox="0 0 40 40" aria-hidden="true">
-            <defs><linearGradient id="blue" x2=".6" y2="1"><stop stop-color="#62ceff"/><stop offset="1" stop-color="#1556ee"/></linearGradient></defs>
-            <path fill="url(#blue)" d="M10 35C-1 33 0 16 6 13 7 4 17 0 24 5 34 3 41 15 37 23 40 32 29 39 22 35Z"/><path fill="none" stroke="white" stroke-width="3" d="m12 14 6 6-6 6m9 0h7"/>
+            <path fill="#2666e3" d="M10 35C-1 33 0 16 6 13 7 4 17 0 24 5 34 3 41 15 37 23 40 32 29 39 22 35Z"/><path fill="none" stroke="white" stroke-width="3" d="m12 14 6 6-6 6m9 0h7"/>
           </svg>
           <span>Codex<small>Copy prompt</small></span>
           <svg class="copy" aria-hidden="true"><use href="#copy"/></svg>
@@ -89,7 +328,7 @@
     <noscript>Enable JavaScript for the copy buttons or use the <a href="https://github.com/israelsach/PromptCast#quick-start">manual installation instructions</a>.</noscript>
   </section>
   <section class="guide" aria-labelledby="start">
-    <div><h2 id="start">Getting started</h2><p>Try the offline demo first. It works without an AI account or macOS permissions.</p></div>
+    <div><h2 id="start">Getting started</h2><p>Free and open source for macOS 14 or later. Try the offline walkthrough without signing in or granting permissions.</p></div>
     <div class="faqs">
       <details id="work">
         <summary>Can I install this on a work Mac?</summary>
@@ -113,6 +352,7 @@
       </details>
     </div>
   </section>
+</div>
 </main>
 <footer class="wrap"><span>PromptCast <span id="version"></span></span><a href="https://github.com/israelsach/PromptCast/blob/main/LICENSE">MIT License</a><a href="https://github.com/israelsach/PromptCast/issues">Report an issue ↗</a></footer>
 <dialog id="steps" aria-labelledby="steps-title">
@@ -124,11 +364,6 @@
     <li>Open the installed app and choose <b>Run demo</b>. No sign-in or selection access needed.</li>
   </ol>
   <p>This beta hasn’t been notarized by Apple. If your Mac blocks it, stop and check with IT. <a href="#work">Work Mac guidance →</a></p>
-</dialog>
-<dialog id="movie" aria-label="PromptCast demo">
-  <form method="dialog"><button aria-label="Close video">×</button></form>
-  <video controls playsinline preload="none" src="Demo/PromptCast-GitHub.mp4" aria-label="PromptCast demo with music"></video>
-  <p>Select a question, open PromptCast and choose Ask. The answer replaces your selection. Choose a skill to rewrite a draft. Some scenes are illustrated and wait times shortened.</p>
 </dialog>
 </body>
 </html>

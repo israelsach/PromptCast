@@ -1,30 +1,22 @@
 # PromptCast
 
-**Prompt from anywhere on your Mac.** Type a question or instruction in a message, note, or email. PromptCast asks Codex or Claude Code and puts the answer back in the same field. You decide what to send.
+**Ask Claude or Codex without leaving the app you’re typing in.** Select a question in a Slack draft, a note, or another editable field on your Mac. PromptCast replaces it with the answer. You can edit the result before you send it.
 
-Select your prompt, press **⌃⌥Space** (Control–Option–Space), choose **Ask Codex** or **Ask Claude**, then press **Return**. [Download PromptCast or install with AI](https://israelsach.github.io/PromptCast/) · [Setup guide](#quick-start)
+[**Try the interactive demo**](https://israelsach.github.io/PromptCast/) · [Install with Codex or Claude Code](https://israelsach.github.io/PromptCast/#install) · [Download for Mac](#download-the-dmg) · [Work Mac setup](https://israelsach.github.io/PromptCast/#work)
 
-https://github.com/user-attachments/assets/0806b503-038f-472a-b0f5-47bbb26ef5ee
+https://github.com/user-attachments/assets/10f72901-a754-40bc-ab7a-379868dded21
 
-[Download the 48-second demo with sound](https://github.com/israelsach/PromptCast/raw/refs/heads/main/Docs/Demo/PromptCast-GitHub.mp4) · [Full quality](https://github.com/israelsach/PromptCast/raw/refs/heads/main/Docs/Demo/PromptCast-Live.mp4) · [Square version](https://github.com/israelsach/PromptCast/raw/refs/heads/main/Docs/Demo/PromptCast-Live-Social.mp4)
+[Watch the 48-second walkthrough with English captions](https://israelsach.github.io/PromptCast/#how) · [Download the 1080p video](https://github.com/israelsach/PromptCast/raw/refs/heads/main/Docs/Demo/PromptCast-Walkthrough.mp4) · [English captions](Docs/Demo/PromptCast.en.vtt)
 
 ## Try it where you work
 
-| Where you’re typing | Select this prompt | One possible answer |
-| --- | --- | --- |
-| Team chat | Give me three playful names for a coffee shop inside a bookstore. | Grounds for Fiction, Read Between the Lattes, Once Upon a Grind |
-| Email subject | Write a subject line for a bookstore café opening. | Coffee, books, and a grand opening |
-| Spreadsheet formula bar | Give me a formula to count “Paid” in column C. | `=COUNTIF(C:C,"Paid")` |
-| Notes | Split a $96 bill three ways with a 20% tip. How much does each person pay? | $38.40 per person |
+You’re writing a weekly update in Slack. You have the numbers, but you need the percentage change.
 
-No skill is required. For repeat tasks, choose one of your own skills in the picker. If the shortcut can’t safely replace the selection, PromptCast copies the answer so you can paste it yourself.
+1. Type and select “We had 240 signups last week and 312 this week. How much did signups grow? Write a short update for the team.”
+2. Press **⌃⌥Space** (Control–Option–Space) if you’ve enabled the global shortcut. You can also right-click and choose **Services → Rewrite with PromptCast** in supported apps.
+3. Choose **Ask Claude** or **Ask Codex**, press **Return**, and review any requested context. Your draft might now read “Weekly signups grew by 30%, from 240 to 312.”
 
-<details>
-<summary>How the demo was recorded</summary>
-
-The message drafts show live Codex responses in a test editor through macOS Services. The notes, email, and spreadsheet scenes are illustrations. The windows were arranged for clarity and wait times were shortened.
-
-</details>
+For repeat tasks, choose one of [your own skills](#your-skills) in the same picker. The walkthrough shows a **Split the Bill** skill in WhatsApp. If PromptCast can’t safely replace a selection made with the shortcut, it copies the answer so you can paste it yourself.
 
 ## Quick start
 
@@ -96,11 +88,17 @@ For the quickest in-place test, type “What is 16 plus 7? Return just the numbe
 
 **Optional global shortcut** — Open **Shortcut Setup…** from the cat menu. In build 25, this item was called **Enable Selection Access…**. The info icon in the editor shows the running build, identifier, location, registration, last shortcut and menu attempts, and latest request receipt. This diagnostic panel keeps only session metadata.
 
-**Your skills** — The default installation leaves your skills untouched. Codex lists enabled personal, project and plugin skills through its CLI. Claude mode lists local writing skills from `~/.claude/skills` (or the configured Claude directory), `~/.agents/skills` and supported user plugins. The source labels **Claude**, **Agents** and **plugin@marketplace** distinguish skills with the same name. Hover over a skill in the picker to see its file path. PromptCast reads the selected skill’s own `SKILL.md` when you run it. The app does not bundle the repository example or use it as a fallback.
+### Your skills
 
-**Privacy in the editor and picker** — The chosen provider receives the selection, the full instructions of any selected skill and any enabled context. Codex also receives your configured writing guidance and a list of enabled skill names and descriptions. It can load additional relevant skill instructions even with connected apps off. App reads start off. Each provider remembers its own folder until you clear it. Claude shows the proposed source text before sending. Full screen is optional for each request. A link in your selection remains part of the text even if app reads are off. Review the result before sending.
+The default installation leaves your skills untouched. Codex lists enabled personal, project and plugin skills through its CLI. Claude mode lists local writing skills from `~/.claude/skills` (or the configured Claude directory), `~/.agents/skills` and supported user plugins. The source labels **Claude**, **Agents** and **plugin@marketplace** distinguish skills with the same name. Hover over a skill in the picker to see its file path. PromptCast reads the selected skill’s own `SKILL.md` when you run it. The app does not bundle the repository example or use it as a fallback.
 
-**Troubleshooting** — If the service is missing, install its CLI and sign in. PromptCast checks the ChatGPT and Codex application bundles, common Homebrew locations and the current user's local binary directory. The app uses the CLI’s sign-in, not the presence of an open desktop chat. A missing app connection does not prevent writing. If the writer itself cannot be isolated, the request stops.
+### Privacy in the editor and picker
+
+The chosen provider receives the selection, the full instructions of any selected skill and any enabled context. Codex also receives your configured writing guidance and a list of enabled skill names and descriptions. It can load additional relevant skill instructions even with connected apps off. App reads start off. Each provider remembers its own folder until you clear it. Claude shows the proposed source text before sending. Full screen is optional for each request. A link in your selection remains part of the text even if app reads are off. Review the result before sending.
+
+### Troubleshooting
+
+If the service is missing, install its CLI and sign in. PromptCast checks the ChatGPT and Codex application bundles, common Homebrew locations and the current user's local binary directory. The app uses the CLI’s sign-in, not the presence of an open desktop chat. A missing app connection does not prevent writing. If the writer itself cannot be isolated, the request stops.
 
 ## Asking Claude with a skill
 
@@ -263,13 +261,13 @@ By default the build uses an ad hoc signature. To test with a consistent signing
 
 The internal bundle identifier and folder preference key retain the original names for compatibility with earlier installations. After a rebuild, recheck selection access for the exact copy. Screen recording is separate and optional. To uninstall, quit from the menu bar and remove the app from Accessibility if enabled. For Homebrew, use `brew uninstall promptcast`. For a manual installation, move PromptCast.app from its Applications folder to the Trash.
 
-## Installation page development
+## Landing page development
 
 From a full checkout, run `Tests/InstallerTest.sh` for synthetic preflight failures. Add `--build` for an isolated installation in a temporary home. The test never launches the app. Tests assume an ordinary macOS user with developer tools.
 
-The static site lives in [Docs](Docs/index.html). Update the version, build and SHA-256 pins in `Docs/release.js` after packaging the source ZIP and DMG. The source kit excludes Docs to avoid a circular checksum. With both assets and SHA256SUMS.txt in one folder, run `python3 Tools/prepare-site.py --preview /path/to/folder` (Python 3.9+). Open `.build/preview/index.html`. The offline preview bundles both downloads. Its prompts use the supplied ZIP. For browser checks use `python3 Tests/SiteTest.py` with Playwright and Chrome installed.
+The static site lives in [Docs](Docs/index.html). The interactive demo uses the examples in [examples.js](Docs/examples.js). The narrated walkthrough, poster, and English captions live in [Docs/Demo](Docs/Demo). Update the version, build and SHA-256 pins in `Docs/release.js` after packaging the source ZIP and DMG. The source kit excludes Docs to avoid a circular checksum. With both assets and SHA256SUMS.txt in one folder, run `python3 Tools/prepare-site.py --preview /path/to/folder` (Python 3.9+). Open `.build/preview/index.html`. The offline preview bundles both downloads. Its prompts use the supplied ZIP. For browser checks use `python3 Tests/SiteTest.py` with Playwright and Chrome installed.
 
-The [public installation page](https://israelsach.github.io/PromptCast/) is served from the root of the `gh-pages` branch. After publishing the reviewed release assets, run `python3 Tools/prepare-site.py --pages` from a clean checkout. It verifies both public GitHub downloads against the pinned digests and checksum file. Review the generated files, then copy the contents of `.build/pages/` into a separate checkout of `gh-pages`. Preserve `.nojekyll`, review the diff, commit and push normally. Never deploy the offline preview. The hosted prompts download the exact release from GitHub.
+The [public landing page](https://israelsach.github.io/PromptCast/) is served from the root of the `gh-pages` branch. After publishing the reviewed release assets, run `python3 Tools/prepare-site.py --pages` from a clean checkout. It verifies both public GitHub downloads against the pinned digests and checksum file. Review the generated files, then copy the contents of `.build/pages/` into a separate checkout of `gh-pages`. Preserve `.nojekyll` and the separate `preview/` directory. Review the diff, commit and push normally. Never deploy the offline preview. The hosted prompts download the exact release from GitHub.
 
 The [optional Actions template](Docs/install-page.yml.example) is inactive. Changing to an Actions deployment would require installing that workflow and switching the repository’s Pages source.
 
